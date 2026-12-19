@@ -1,4 +1,35 @@
+import type { Metadata } from "next";
 import Image from "next/image";
+
+const title = "Dheeraj Builds | Portfolio";
+const description = "Dheeraj’s personal portfolio. Make it with intention.";
+const socialImage = {
+  url: "/portfolio-preview.png",
+  width: 1671,
+  height: 941,
+  alt: "Illustration of Dheeraj with a red panda and the words “Make it with intention.”",
+};
+
+export const metadata: Metadata = {
+  title: { absolute: title },
+  description,
+  authors: [{ name: "Dheeraj" }],
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    url: "/",
+    siteName: "Dheeraj Builds",
+    title,
+    description,
+    images: [{ ...socialImage, type: "image/png" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+    images: [{ url: socialImage.url, alt: socialImage.alt }],
+  },
+};
 
 export default function Home() {
   return (
