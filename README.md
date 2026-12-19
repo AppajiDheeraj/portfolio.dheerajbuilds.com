@@ -22,7 +22,9 @@ Open [http://localhost:3000](http://localhost:3000) to view the site.
 
 ## Environment
 
-Set `NEXT_PUBLIC_SITE_URL` in `.env` to the site's public URL. See `.env.example` for the variable name.
+Set `NEXT_PUBLIC_SITE_URL` in `.env` to override the local development default of `http://localhost:3000`. Production builds default to the public site URL in `.env.production`.
+
+Next.js uses `NEXT_PUBLIC_SITE_URL` for the canonical link and social preview URLs. When the custom domain is reachable over HTTPS, update the value in `.env.production` or override it in Vercel's Production environment, then redeploy.
 
 ## License
 
