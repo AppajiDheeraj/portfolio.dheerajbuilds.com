@@ -5,6 +5,7 @@ import { profile } from "./profile";
 import { ThemeToggle } from "./theme-toggle";
 import { ContactButton } from "./contact-button";
 import { BookCall } from "./book-call";
+import { AskAI } from "./ask-ai";
 
 const title = "Dheeraj Builds | Portfolio";
 const description = "Dheeraj’s personal portfolio. Make it with intention.";
@@ -125,6 +126,8 @@ export default function Home() {
           <span className="placeholder-label">Work coming soon</span>
         </div>
       </section>
+
+      <AskAI />
     </main>
   );
 }
