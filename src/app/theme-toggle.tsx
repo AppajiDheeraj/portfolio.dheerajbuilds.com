@@ -4,7 +4,7 @@ import { MoonIcon, SunIcon } from "./icons";
 
 type Theme = "dark" | "light";
 
-function applyTheme(theme: Theme) {
+export function applyTheme(theme: Theme) {
   const root = document.documentElement;
   root.dataset.theme = theme;
   root.classList.toggle("dark", theme === "dark");

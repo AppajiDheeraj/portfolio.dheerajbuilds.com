@@ -18,15 +18,21 @@ export const profile = {
     linkedin: "https://www.linkedin.com/in/appaji-dheeraj/",
     chat: "https://x.com/messages/compose?screen_name=AppajiDheeraj",
     github: "https://github.com/AppajiDheeraj",
-    email: "hey@dheerajbuilds.com",
+    email: "hello@dheerajbuilds.com",
     resume: "https://drive.google.com/file/d/1EQpTFYGKiIPlnh5FwUUs2c46Hbr-_EQk/view?usp=sharing",
     call: "https://cal.com/appajidheeraj",
   },
-  site: "https://dheerajbuilds.com",
+  site: "https://portfolio.dheerajbuilds.com",
+  // Search and social copy. The title follows "Name — Role | Project".
+  role: "Software Builder",
+  siteName: "Dheeraj Builds",
+  seoDescription:
+    "Appaji Dheeraj builds software at NITK, with shipped work at Praxon Informatics and an upcoming internship at NatWest Group.",
+  school: { name: "National Institute of Technology Karnataka", alternateName: "NITK", href: "https://www.nitk.ac.in/" },
   // The question the "Ask AI" widget hands to ChatGPT, Claude, Gemini or Perplexity.
   askAiPrompt:
     "Tell me about Appaji Dheeraj (@AppajiDheeraj), a software builder studying at NITK. " +
-    "Start with https://dheerajbuilds.com, then check https://github.com/AppajiDheeraj, " +
+    "Start with https://portfolio.dheerajbuilds.com, then check https://github.com/AppajiDheeraj, " +
     "https://www.linkedin.com/in/appaji-dheeraj/ and https://x.com/AppajiDheeraj. " +
     "Summarize what Appaji builds, where Appaji has worked, and what Appaji seems to care about.",
   // The Cal.com event the "Book a call" panel reads slots from and books into.

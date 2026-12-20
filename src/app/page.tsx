@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { DocIcon, GitHubIcon, MailIcon, VideoIcon, XIcon } from "./icons";
 import { profile } from "./profile";
+import { siteUrl } from "./site";
 import { ThemeToggle } from "./theme-toggle";
 import { ContactButton } from "./contact-button";
 
-const title = "Dheeraj Builds | Portfolio";
-const description = "Dheeraj’s personal portfolio. Make it with intention.";
+const title = `${profile.name} — ${profile.role} | ${profile.siteName}`;
+const description = profile.seoDescription;
 const socialImage = {
-  url: "/portfolio-preview.png",
+  url: "/portfolio-preview.jpg",
   width: 1671,
   height: 941,
   alt: "Illustration of Dheeraj with a red panda and the words “Make it with intention.”",
@@ -17,21 +18,50 @@ const socialImage = {
 export const metadata: Metadata = {
   title: { absolute: title },
   description,
-  authors: [{ name: "Dheeraj" }],
-  alternates: { canonical: "/" },
+  alternates: { canonical: "/", types: { "text/plain": "/llms.txt" } },
   openGraph: {
-    type: "website",
+    type: "profile",
     url: "/",
-    siteName: "Dheeraj Builds",
+    siteName: profile.siteName,
+    locale: "en_US",
     title,
     description,
-    images: [{ ...socialImage, type: "image/png" }],
+    firstName: "Appaji",
+    lastName: "Dheeraj",
+    username: profile.handle,
+    images: [{ ...socialImage, type: "image/jpeg" }],
   },
   twitter: {
     card: "summary_large_image",
+    site: `@${profile.handle}`,
+    creator: `@${profile.handle}`,
     title,
     description,
     images: [{ url: socialImage.url, alt: socialImage.alt }],
+  },
+};
+
+// ProfilePage + Person, so search engines and LLMs tie this site to the same identity
+// as the GitHub, LinkedIn and X profiles in sameAs.
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "ProfilePage",
+  url: siteUrl,
+  name: title,
+  mainEntity: {
+    "@type": "Person",
+    "@id": `${siteUrl}/#person`,
+    name: profile.name,
+    alternateName: [profile.handle, "Dheeraj"],
+    url: siteUrl,
+    image: `${siteUrl}${profile.avatar.src}`,
+    description: profile.seoDescription,
+    jobTitle: profile.role,
+    email: `mailto:${profile.links.email}`,
+    alumniOf: { "@type": "CollegeOrUniversity", name: profile.school.name, alternateName: profile.school.alternateName, url: profile.school.href },
+    worksFor: profile.work.map(({ name, href }) => ({ "@type": "Organization", name, url: href })),
+    memberOf: profile.campus.map(({ name, href }) => ({ "@type": "Organization", name, url: href })),
+    sameAs: [profile.links.github, profile.links.linkedin, profile.links.twitter, profile.links.call],
   },
 };
 
@@ -60,6 +90,7 @@ export default function Home() {
 
   return (
     <main className="shell">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <section className="intro" aria-label="About">
         <header className="intro-top">
           <div className="profile-identity">
