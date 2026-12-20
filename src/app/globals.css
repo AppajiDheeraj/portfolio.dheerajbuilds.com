@@ -1216,7 +1216,9 @@ a {
   align-items: center;
   gap: 6px;
   max-width: calc(100% - 2 * var(--notch) + 12px);
-  margin-top: 12px;
+  /* The notch rises 2 × --notch from the card's bottom. This keeps the tile row 10px
+     above it (link 28px + body padding 14px below), which also centers the link on the mascot. */
+  margin-top: calc(2 * var(--notch) + 10px - 28px - 14px);
   padding: 6px 0;
   border: 0;
   background: none;
