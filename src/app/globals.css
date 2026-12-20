@@ -1,26 +1,537 @@
-@import "tailwindcss";
-
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --page: #fcfcfc;
+  --surface: #f3f3f3;
+  --pill: #f2f2f2;
+  --divider: rgb(0 0 0 / 0.08);
+  --surface-hover: #e9e9e9;
+  --avatar-bg: #f7f1e3;
+  --logo-ring: #fafafa;
+  --logo-bg: #ffffff;
+  --logo-shadow: rgb(0 0 0 / 0.06);
+  --logo-edge: rgb(0 0 0 / 0.08);
+  --tooltip-bg: #141414;
+  --tooltip-fg: #ffffff;
+  --tooltip-shadow: rgb(0 0 0 / 0.18);
+  --heading: #202020;
+  --body: #646464;
+  --hairline: #d4d4d4;
+  --stripe-a: #f1f1f1;
+  --stripe-b: #fafafa;
+  --primary-bg: #161616;
+  --primary-fg: #ffffff;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Light spring with a small overshoot, sampled into linear(). */
+  --spring: linear(0, 0.088 4%, 0.28 8%, 0.499 12%, 0.698 16%, 0.853 20%, 0.961 24.5%,
+    1.026 28.6%, 1.057 32.7%, 1.064 36.7%, 1.053 42.9%, 1.03 55%, 1.01 70%, 1);
+  --panel-padding: 30px;
+  --frame-inset: 12px; /* work frame's gap to the window edges on desktop */
+  --frame-radius: 10px;
+  color-scheme: light;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+:root[data-theme="dark"] {
+  --page: #0f0f0f;
+  --surface: #1b1b1b;
+  --pill: #202020;
+  --divider: rgb(255 255 255 / 0.08);
+  --surface-hover: #262626;
+  --avatar-bg: #1c1a16;
+  --heading: #ededed;
+  --body: #a1a1a1;
+  --hairline: #3a3a3a;
+  --stripe-a: #161616;
+  --stripe-b: #121212;
+  --primary-bg: #f3f3f3;
+  --primary-fg: #111111;
+  --avatar-mark-filter: invert(1);
+  --logo-ring: #262626;
+  --logo-shadow: rgb(0 0 0 / 0.4);
+  --logo-edge: rgb(255 255 255 / 0.08);
+  --tooltip-bg: #f5f5f5;
+  --tooltip-fg: #141414;
+  --tooltip-shadow: rgb(0 0 0 / 0.5);
+  color-scheme: dark;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--page);
+  color: var(--body);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--heading);
+  outline-offset: 3px;
+}
+
+/* Panel widths and insets measured at 1440px on the reference homepage. */
+.shell {
+  display: grid;
+  grid-template-columns: minmax(0, 40.25fr) minmax(0, 59.75fr);
+  height: 100dvh;
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  min-height: 0;
+  padding: var(--panel-padding);
+  overflow: auto;
+}
+
+.intro-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 15px;
+}
+
+.profile-identity {
+  display: grid;
+  gap: 15px;
+  min-width: 0;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 105px;
+  aspect-ratio: 1;
+  border-radius: var(--frame-radius);
+  background: var(--avatar-bg);
+}
+
+.avatar img {
+  display: block;
+  width: 92%;
+  height: auto;
+  filter: var(--avatar-mark-filter, none);
+}
+
+.theme-toggle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 3px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--heading);
+  cursor: pointer;
+  isolation: isolate;
+  transition: transform 150ms var(--ease-out);
+}
+
+/* Bigger hit area than the 20px tile. */
+.theme-toggle::before {
+  position: absolute;
+  inset: -12px;
+  content: "";
+}
+
+/* Press ripple: a dot that blooms from the center, clipped to the tile. */
+.theme-toggle-ripple {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.theme-toggle-ripple::after {
+  width: 2px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--heading);
+  content: "";
+  opacity: 0;
+  transform: scale(0);
+  transition: transform 500ms cubic-bezier(0.16, 1, 0.3, 1), opacity 240ms;
+}
+
+.theme-toggle:active .theme-toggle-ripple::after {
+  opacity: 0.08;
+  transform: scale(18);
+}
+
+.theme-icon {
+  position: relative;
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+.theme-icon-moon,
+.theme-icon-sun {
+  position: absolute;
+  inset: 0;
+  width: 14px;
+  height: 14px;
+  transform-origin: 50%;
+  transition: opacity 360ms, transform 620ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.theme-icon-sun {
+  opacity: 0;
+  transform: rotate(-100deg) scale(0.35);
+}
+
+[data-theme="dark"] .theme-icon-moon {
+  opacity: 0;
+  transform: rotate(100deg) scale(0.35);
+}
+
+[data-theme="dark"] .theme-icon-sun {
+  opacity: 1;
+  transform: none;
+}
+
+.identity {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  color: var(--heading);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+}
+
+.handle {
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+/* Name and handle stay plain text; no hover underline. */
+.identity-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.identity-link:focus-visible {
+  outline: 2px solid var(--heading);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 8px 10px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 100px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  white-space: nowrap;
+  transition: filter 180ms, transform 160ms var(--ease-out);
+}
+
+/* Icon + label row inside the pill. */
+.button-content {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  pointer-events: none;
+}
+
+.button-secondary {
+  background: var(--pill);
+  color: var(--heading);
+}
+
+.button-primary {
+  background: var(--primary-bg);
+  color: var(--primary-fg);
+}
+
+.button-icon {
+  width: 10px;
+  height: 10px;
+  flex: none;
+}
+
+.button-icon-video {
+  width: 16px;
+  height: 16px;
+}
+
+.button:active,
+.theme-toggle:active,
+.logo-tile:active,
+.link:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .button:hover {
+    filter: brightness(0.96);
+  }
+
+  .theme-toggle:hover {
+    background: var(--surface-hover);
+  }
+}
+
+/* Bio type and the inline logo tiles follow Personia's bio paragraph:
+   15px / 1.65 / -0.01em there, scaled here to the 14px left column. Tile
+   sizes are in em so they track the text. */
+.bio {
+  display: grid;
+  gap: 1em;
+  max-width: 44ch;
+  font-size: 0.875rem;
+  line-height: 1.65;
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
+}
+
+/* Translucent hairline closing the intro column. */
+.divider {
+  width: 100%;
+  max-width: 44ch;
+  font-size: 0.875rem; /* match .bio so 44ch lines up */
+  height: 0;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--divider);
+}
+
+/* Measured from Personia's "Company Logos" fan (15px text there, 14px here, so
+   em values carry the same proportions). Slots are widened from Personia's
+   0.8em to 1.25em so the logos overlap less. */
+.logo-stack {
+  --fan-spring: var(--spring);
+  position: relative;
+  top: -1px;
+  display: inline-flex;
+  align-items: center;
+  height: 1.6em;
+  margin-inline: 0.3333em 0.2em;
+  /* Last ring (1.6em past its slot start) overhangs the 1.25em slot by 0.35em. */
+  padding-inline-end: 0.35em;
+  vertical-align: middle;
+}
+
+.logo-tile {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 1.25em;
+  height: 1.4667em;
+  transition: translate 500ms var(--fan-spring), scale 500ms var(--fan-spring);
+}
+
+.logo-frame {
+  position: absolute;
+  top: -0.1333em;
+  left: -0.1333em;
+  display: block;
+  width: 1.7333em;
+  height: 1.7333em;
+  padding: 1px;
+  border-radius: 0.5333em;
+  background: var(--logo-ring);
+  box-shadow: 0 1px 2px var(--logo-shadow);
+  rotate: var(--tilt);
+  transition: rotate 500ms var(--fan-spring), scale 500ms var(--fan-spring);
+}
+
+.logo-tile:nth-child(4n + 1) { --tilt: -9deg; --fan-tilt: -14deg; --fan-x: -6px; }
+.logo-tile:nth-child(4n + 2) { --tilt: 6deg; --fan-tilt: 10deg; --fan-x: -2px; }
+.logo-tile:nth-child(4n + 3) { --tilt: -5deg; --fan-tilt: -8deg; --fan-x: 2px; }
+.logo-tile:nth-child(4n + 4) { --tilt: 8deg; --fan-tilt: 12deg; --fan-x: 6px; }
+/* Three-logo stacks spread symmetrically too. */
+.logo-tile:nth-child(1):nth-last-child(3) { --fan-x: -4px; }
+.logo-tile:nth-child(2):nth-last-child(2) { --fan-x: 0px; }
+.logo-tile:nth-child(3):nth-last-child(1) { --fan-x: 4px; }
+.logo-tile:only-child { --fan-x: 0px; }
+
+.logo-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 0.4667em;
+  background: var(--logo-bg);
+  object-fit: cover;
+}
+
+/* Personia's 1px hairline on the tile, drawn over the logo's edge. */
+.logo-frame::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border: 1px solid var(--logo-edge);
+  border-radius: 0.4667em;
+  pointer-events: none;
+}
+
+.logo-frame img.logo-inset {
+  padding: 0.18em;
+  object-fit: contain;
+}
+
+/* Tooltip: Personia's dark pill, rising 4px and scaling up from 0.9. */
+.logo-name {
+  position: absolute;
+  z-index: 5;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  width: max-content;
+  padding: 4px 8px;
+  border-radius: 100px;
+  background: var(--tooltip-bg);
+  box-shadow: 0 4px 12px -2px var(--tooltip-shadow);
+  color: var(--tooltip-fg);
+  font-size: 12px;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  opacity: 0;
+  pointer-events: none;
+  translate: -50% 4px;
+  scale: 0.9;
+  transition: opacity 500ms var(--fan-spring), translate 500ms var(--fan-spring), scale 500ms var(--fan-spring);
+}
+
+.logo-tile:focus-visible {
+  z-index: 6;
+  outline: none;
+}
+
+.logo-tile:focus-visible .logo-frame {
+  outline: 2px solid var(--heading);
+  outline-offset: 2px;
+  rotate: 0deg;
+  scale: 1.15;
+}
+
+.logo-tile:focus-visible .logo-name {
+  opacity: 1;
+  translate: -50% 0;
+  scale: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .logo-stack:hover .logo-tile {
+    translate: var(--fan-x) 0;
+    scale: 1.08;
+  }
+
+  .logo-stack:hover .logo-frame {
+    rotate: var(--fan-tilt);
+  }
+
+  .logo-stack .logo-tile:hover .logo-frame {
+    rotate: 0deg;
+    scale: 1.15;
+  }
+
+  .logo-tile:hover .logo-name {
+    opacity: 1;
+    translate: -50% 0;
+    scale: 1;
+  }
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.inline-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.35em;
+  vertical-align: -0.125em;
+  color: var(--heading);
+}
+
+.link {
+  display: inline-block;
+  color: var(--heading);
+  text-decoration-line: underline;
+  text-decoration-color: var(--hairline);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  transition: text-decoration-color 100ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .link:hover {
+    text-decoration-color: var(--heading);
+  }
+}
+
+.showcase {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  padding: var(--frame-inset) var(--frame-inset) var(--frame-inset) var(--panel-padding);
+}
+
+.placeholder {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--hairline);
+  border-radius: var(--frame-radius);
+  background: repeating-linear-gradient(135deg, var(--stripe-a) 0 6px, var(--stripe-b) 6px 12px);
+}
+
+.placeholder-label {
+  padding: 8px 10px;
+  border-radius: 100px;
+  background: var(--page);
+  font-size: 0.75rem;
+  line-height: 1rem;
 }

@@ -1,31 +1,20 @@
-# Dheeraj's Portfolio
+# dheerajbuilds.com
 
-Personal portfolio website built with Next.js, React, and Tailwind CSS.
+Personal portfolio. Next.js App Router, one screen, no scroll.
 
-## Getting started
-
-Install dependencies and start the development server:
-
-```bash
+```sh
 npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to view the site.
+Open [localhost:3000](http://localhost:3000). Run `npm run typecheck` and `npm run build` before shipping.
 
-## Scripts
-
-- `npm run dev` — start the development server
-- `npm run build` — create a production build
-- `npm run start` — serve the production build
-- `npm run lint` — run ESLint
+Edit name and links in `src/app/profile.ts`. Contributor and agent guidance is in [AGENTS.md](AGENTS.md).
 
 ## Environment
 
-Set `NEXT_PUBLIC_SITE_URL` in `.env` to override the local development default of `http://localhost:3000`. Production builds default to the public site URL in `.env.production`.
-
-Next.js uses `NEXT_PUBLIC_SITE_URL` for the canonical link and social preview URLs. When the custom domain is reachable over HTTPS, update the value in `.env.production` or override it in Vercel's Production environment, then redeploy.
+`NEXT_PUBLIC_SITE_URL` sets the canonical link and social preview URLs. It defaults to `http://localhost:3000` locally; production builds read it from `.env.production`. When the custom domain is reachable over HTTPS, update that value (or override it in Vercel's Production environment) and redeploy.
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+[MIT](LICENSE)
