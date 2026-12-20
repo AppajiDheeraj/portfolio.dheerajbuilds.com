@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import { DocIcon, GitHubIcon, MailIcon, VideoIcon, XIcon } from "./icons";
+import { DocIcon, GitHubIcon, MailIcon, XIcon } from "./icons";
 import { profile } from "./profile";
 import { ThemeToggle } from "./theme-toggle";
 import { ContactButton } from "./contact-button";
+import { BookCall } from "./book-call";
 
 const title = "Dheeraj Builds | Portfolio";
 const description = "Dheeraj’s personal portfolio. Make it with intention.";
@@ -82,9 +83,7 @@ export default function Home() {
           <ContactButton href={links.chat} variant="secondary" icon={<XIcon className="button-icon" />}>
             Let’s chat
           </ContactButton>
-          <ContactButton href={links.call} variant="primary" icon={<VideoIcon className="button-icon button-icon-video" />}>
-            Book a call
-          </ContactButton>
+          <BookCall />
         </div>
 
         <div className="bio">
