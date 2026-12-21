@@ -8,7 +8,7 @@ import { ContactButton } from "./contact-button";
 import { BookCall } from "./book-call";
 import { AskAI } from "./ask-ai";
 
-const title = "Product Designer and Builder";
+const title = `${profile.name} | Product Designer and Builder`;
 const description = profile.seoDescription;
 const socialImage = {
   url: "/portfolio-preview.jpg",
