@@ -2,9 +2,9 @@
 export const profile = {
   name: "Appaji Dheeraj",
   handle: "AppajiDheeraj",
-  avatar: { src: "/site-icon.svg", width: 1024, height: 1024 },
+  avatar: { src: "/profile-pic.webp", width: 1024, height: 1024 },
   description: "I build software and pay close attention to what happens between a click and its result.",
-  // Inline bio logos, Personia's fan stack. Logos fill their tile; `inset` pads
+  // Inline bio logos, shown as a fanned stack. Logos fill their tile; `inset` pads
   // transparent marks that would otherwise touch the edge.
   work: [{ name: "Praxon Informatics", href: "https://www.praxoninfo.com/", logo: "/affiliations/praxon.png", inset: true }],
   upcoming: [{ name: "NatWest Group", href: "https://www.natwestgroup.com/", logo: "/affiliations/natwest-group.png" }],

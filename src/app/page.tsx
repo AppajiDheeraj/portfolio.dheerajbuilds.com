@@ -6,7 +6,7 @@ import { siteUrl } from "./site";
 import { ThemeToggle } from "./theme-toggle";
 import { ContactButton } from "./contact-button";
 
-const title = `${profile.name} — ${profile.role} | ${profile.siteName}`;
+const title = "Product Designer and Builder";
 const description = profile.seoDescription;
 const socialImage = {
   url: "/portfolio-preview.jpg",
@@ -69,7 +69,7 @@ const external = { target: "_blank", rel: "noopener noreferrer" } as const;
 
 type Org = { name: string; href: string; logo: string; inset?: boolean };
 
-// Personia's fan: overlapping tilted tiles that spread apart while the stack is hovered.
+// Fan stack: overlapping tilted tiles that spread apart while the stack is hovered.
 function LogoStack({ items }: { items: readonly Org[] }) {
   return (
     <span className="logo-stack">
@@ -85,6 +85,25 @@ function LogoStack({ items }: { items: readonly Org[] }) {
   );
 }
 
+// A margin note in pen: "Okay" is struck out and corrected to "Obsessed", pointing at the portrait.
+function HandNote() {
+  return (
+    <div className="hand-note" aria-hidden="true">
+      <span className="hand-note-line">
+        <span className="hand-note-fix">
+          <span className="hand-note-struck">Okay</span>
+          <span className="hand-note-correction">Obsessed</span>
+        </span>{" "}
+        with details
+      </span>
+      <svg className="hand-note-arrow" viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <path pathLength={1} d="M34 4c1 15-5 26-21 30" />
+        <path pathLength={1} d="m22 37-9-3 7.5-8" />
+      </svg>
+    </div>
+  );
+}
+
 export default function Home() {
   const { links } = profile;
 
@@ -94,8 +113,11 @@ export default function Home() {
       <section className="intro" aria-label="About">
         <header className="intro-top">
           <div className="profile-identity">
-            <div className="avatar">
-              <Image {...profile.avatar} alt="" loading="eager" />
+            <div className="avatar-anchor">
+              <div className="avatar">
+                <Image {...profile.avatar} alt="" loading="eager" sizes="105px" />
+              </div>
+              <HandNote />
             </div>
             <div className="identity">
               <h1 className="name">

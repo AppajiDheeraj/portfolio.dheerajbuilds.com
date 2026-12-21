@@ -1,13 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Geist } from "next/font/google";
+import { Caveat, Geist } from "next/font/google";
 import { Agentation } from "agentation";
 import { profile } from "./profile";
 import { siteUrl } from "./site";
 import { WebMCP } from "./webmcp";
 import "./globals.css";
 
-// Geist, matching ample.studio's buttons and type. Swap faces through the --font-sans variable.
+// Geist for all UI type. Swap faces through the --font-sans variable.
 const sans = Geist({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-sans" });
+// Caveat for the handwritten note beside the avatar.
+const hand = Caveat({ subsets: ["latin"], weight: ["400"], variable: "--font-hand" });
 
 // Search engine ownership tokens, set per deployment. Empty values render nothing.
 const verification: Metadata["verification"] = {
@@ -41,7 +43,7 @@ const themeScript = `var root=document.documentElement,t=matchMedia("(prefers-co
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={sans.variable} suppressHydrationWarning>
+    <html lang="en" className={`${sans.variable} ${hand.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

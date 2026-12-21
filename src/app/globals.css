@@ -11,6 +11,7 @@
   --tooltip-fg: #ffffff;
   --tooltip-shadow: rgb(0 0 0 / 0.18);
   --heading: #202020;
+  --ink-note: #8a8a8a;
   --body: #646464;
   --hairline: #d4d4d4;
   --stripe-a: #f1f1f1;
@@ -36,13 +37,13 @@
   --surface-hover: #262626;
   --avatar-bg: #1c1a16;
   --heading: #ededed;
+  --ink-note: #8c8c8c;
   --body: #a1a1a1;
   --hairline: #3a3a3a;
   --stripe-a: #161616;
   --stripe-b: #121212;
   --primary-bg: #f3f3f3;
   --primary-fg: #111111;
-  --avatar-mark-filter: invert(1);
   --logo-shadow: rgb(0 0 0 / 0.4);
   --tooltip-bg: #f5f5f5;
   --tooltip-fg: #141414;
@@ -115,20 +116,157 @@ a {
   min-width: 0;
 }
 
+/* Anchors the handwritten note to the avatar's right edge. */
+.avatar-anchor {
+  position: relative;
+  width: fit-content;
+}
+
+/* The illustrated portrait fills the card; one image for light and dark. */
 .avatar {
-  display: grid;
-  place-items: center;
+  position: relative;
   width: 105px;
   aspect-ratio: 1;
+  overflow: hidden;
   border-radius: var(--frame-radius);
   background: var(--avatar-bg);
 }
 
 .avatar img {
   display: block;
-  width: 92%;
-  height: auto;
-  filter: var(--avatar-mark-filter, none);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Hairline drawn over the image so the cream card holds its edge on both themes. */
+.avatar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--divider);
+  pointer-events: none;
+}
+
+/* A pen correction beside the portrait: "Okay" gets struck out, "Obsessed" is written
+   above it, then an arrow points back at the portrait. Plays once on load. */
+.hand-note {
+  position: absolute;
+  left: 100%;
+  /* Low enough that the corrected line sits on the portrait's center line and the arrow
+     lands beside the shoulder, instead of the note floating off the top edge. */
+  bottom: 8%;
+  margin-left: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-family: var(--font-hand), cursive;
+  font-size: 1.375rem;
+  line-height: 1;
+  color: var(--ink-note);
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
+.hand-note-line {
+  position: relative;
+  margin: 20px 0 0 20px;
+  transform: rotate(-3deg);
+}
+
+.hand-note-fix {
+  position: relative;
+}
+
+.hand-note-struck {
+  position: relative;
+}
+
+/* The strike is its own stroke so it can be drawn across, like a pen. */
+.hand-note-struck::after {
+  content: "";
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  top: 55%;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transform-origin: left center;
+}
+
+.hand-note-correction {
+  position: absolute;
+  top: -20px;
+  left: 0;
+  color: var(--heading);
+  transform: rotate(-3deg);
+}
+
+.hand-note-arrow {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin-left: 2px;
+  transform: rotate(6deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hand-note-line {
+    animation: note-in 400ms var(--ease-out) 300ms both;
+  }
+
+  .hand-note-struck::after {
+    animation: note-strike 220ms var(--ease-out) 750ms both;
+  }
+
+  .hand-note-correction {
+    animation: note-write 450ms var(--ease-out) 1000ms both;
+  }
+
+  .hand-note-arrow path {
+    stroke-dasharray: 1;
+    animation: note-draw 380ms var(--ease-out) 1350ms both;
+  }
+
+  .hand-note-arrow path + path {
+    animation-delay: 1650ms;
+    animation-duration: 200ms;
+  }
+}
+
+@keyframes note-in {
+  from {
+    opacity: 0;
+    transform: rotate(-3deg) translateY(4px);
+  }
+}
+
+@keyframes note-strike {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* Reveal left to right, the way the word is written. */
+@keyframes note-write {
+  from {
+    clip-path: inset(-4px 100% -4px 0);
+  }
+  to {
+    clip-path: inset(-4px -8px -4px 0);
+  }
+}
+
+@keyframes note-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
 .theme-toggle {
@@ -320,9 +458,8 @@ a {
   }
 }
 
-/* Bio type and the inline logo tiles follow Personia's bio paragraph:
-   15px / 1.65 / -0.01em there, scaled here to the 14px left column. Tile
-   sizes are in em so they track the text. */
+/* Bio type and the inline logo tiles: 14px / 1.65 / -0.01em. Tile sizes are in em
+   so they track the text. */
 .bio {
   display: grid;
   gap: 1em;
@@ -344,9 +481,8 @@ a {
   border-top: 1px solid var(--divider);
 }
 
-/* Measured from Personia's "Company Logos" fan (15px text there, 14px here, so
-   em values carry the same proportions). Slots are widened from Personia's
-   0.8em to 1.25em so the logos overlap less. */
+/* Fan of logo tiles. Sizes are in em so they track the 14px bio text. Slots are
+   1.25em wide so the logos overlap only slightly. */
 .logo-stack {
   --fan-spring: var(--spring);
   position: relative;
@@ -406,7 +542,7 @@ a {
   object-fit: contain;
 }
 
-/* Tooltip: Personia's dark pill, rising 4px and scaling up from 0.9. */
+/* Tooltip: a dark pill, rising 4px and scaling up from 0.9. */
 .logo-name {
   position: absolute;
   z-index: 5;
@@ -579,6 +715,10 @@ html {
 
   .avatar {
     width: 80px;
+  }
+
+  .hand-note {
+    font-size: 1.125rem;
   }
 
   /* Two equal pills, tall enough for a thumb. */
