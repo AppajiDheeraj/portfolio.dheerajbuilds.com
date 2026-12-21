@@ -32,6 +32,7 @@ const API = "https://api.cal.com/v2";
 const { booking, links } = profile;
 const WINDOW_DAYS = 60;
 const PANEL_MAX_W = 320;
+const NARROW_MAX_W = 400; // stacked layout: the card spans the row, up to this width
 const CLOSE_MS = 320; // matches the close clip-path transition in globals.css
 const STEP_ORDER: Step[] = ["day", "time", "details", "done"];
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -47,8 +48,19 @@ const monthStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1);
 const addMonths = (d: Date, n: number) =>
   new Date(d.getFullYear(), d.getMonth() + n, 1);
 const visitorZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-const zoneLabel = (zone: string) =>
-  zone.split("/").pop()?.replaceAll("_", " ") ?? zone;
+// The readable name ("India Standard Time", "Eastern Time"), not the IANA id, whose
+// city can be a legacy spelling such as "Calcutta". Falls back to that city.
+const zoneLabel = (zone: string) => {
+  try {
+    const name = new Intl.DateTimeFormat(undefined, { timeZone: zone, timeZoneName: "longGeneric" })
+      .formatToParts(new Date())
+      .find((part) => part.type === "timeZoneName")?.value;
+    if (name && !/^GMT[+-]/.test(name)) return name;
+  } catch {
+    // Older engines without longGeneric: use the city below.
+  }
+  return zone.split("/").pop()?.replaceAll("_", " ") ?? zone;
+};
 
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -179,8 +191,10 @@ export function BookCall() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  // Where the panel sits relative to the pill. It starts at the pill's left edge and
-  // shifts left only as far as it must to stay inside the actions row.
+  // Where the panel sits relative to the pill. On desktop it starts at the pill's left
+  // edge and shifts left only as far as it must to stay inside the actions row. In the
+  // stacked layout it lines up with the row's left edge, so on a phone it sits on the
+  // same gutters as the rest of the page.
   const measure = useCallback(() => {
     const root = rootRef.current;
     const trigger = triggerRef.current;
@@ -188,8 +202,9 @@ export function BookCall() {
     if (!root || !trigger || !row) return;
     const rowWidth = row.clientWidth;
     const left = root.offsetLeft - row.offsetLeft;
-    const w = Math.min(PANEL_MAX_W, rowWidth);
-    const panelLeft = Math.max(0, Math.min(left, rowWidth - w));
+    const narrow = matchMedia("(max-width: 860px)").matches;
+    const w = Math.min(narrow ? NARROW_MAX_W : PANEL_MAX_W, rowWidth);
+    const panelLeft = narrow ? 0 : Math.max(0, Math.min(left, rowWidth - w));
     const x = panelLeft - left;
     setGeo({ x, w, bx: -x, bw: trigger.offsetWidth, bh: trigger.offsetHeight });
   }, []);
@@ -706,8 +721,12 @@ function MonthGrid({ month, dir, slots, selected, today, onPick }: GridProps) {
               aria-disabled={!available}
               aria-label={`${fromKey(key).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}${available ? "" : ", no free times"}`}
               tabIndex={key === tabStop ? 0 : -1}
-              data-autofocus={(slots && key === tabStop) || undefined}
-              onFocus={() => setFocusKey(key)}
+              // Focus lands in the grid at once, so it never sits on the covered pill
+              // while times load; once they arrive it moves to the first free day.
+              data-autofocus={key === tabStop || undefined}
+              // Before times load, focus here is the placeholder autofocus, not a
+              // choice, so it mustn't pin the tab stop (arrow keys still do).
+              onFocus={() => slots && setFocusKey(key)}
               onClick={() => available && onPick(key)}
             >
               {i + 1}
