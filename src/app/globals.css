@@ -1121,7 +1121,7 @@ a {
   transform: scale(0.92);
   transform-origin: calc(100% - var(--notch)) calc(100% - var(--notch));
   visibility: hidden;
-  transition: opacity 140ms ease, transform 180ms var(--ease-out), visibility 0s 180ms;
+  transition: opacity 140ms var(--ease-out), transform 180ms var(--ease-out), visibility 0s 180ms;
 }
 
 .ask[data-open] .ask-pop {
@@ -1129,7 +1129,7 @@ a {
   transform: none;
   visibility: visible;
   pointer-events: auto;
-  transition: opacity 200ms var(--ease-out), transform 280ms var(--ease-out), visibility 0s;
+  transition: opacity 180ms var(--ease-out), transform 220ms var(--ease-out), visibility 0s;
 }
 
 .ask-pop:focus {
@@ -1193,7 +1193,7 @@ a {
   background: var(--pop-field);
   color: var(--pop-fg);
   -webkit-tap-highlight-color: transparent;
-  transition: background-color 150ms ease, border-radius 200ms var(--ease-out), transform 160ms var(--ease-out);
+  transition: background-color 150ms ease, transform 160ms var(--ease-out);
 }
 
 .ask-list li:first-child .ask-link {
@@ -1232,7 +1232,7 @@ a {
   transition: color 150ms ease, transform 160ms var(--ease-out);
 }
 
-.ask-copy[data-copied] {
+.ask-copy[data-status] {
   color: var(--pop-fg);
 }
 
@@ -1261,13 +1261,13 @@ a {
 }
 
 .ask-copy-glyph-check,
-.ask-copy[data-copied] .ask-copy-glyph-copy {
+.ask-copy[data-status="copied"] .ask-copy-glyph-copy {
   opacity: 0;
   filter: blur(2px);
   transform: scale(0.6);
 }
 
-.ask-copy[data-copied] .ask-copy-glyph-check {
+.ask-copy[data-status="copied"] .ask-copy-glyph-check {
   opacity: 1;
   filter: none;
   transform: none;
@@ -1288,13 +1288,15 @@ a {
   transition: opacity 200ms ease, filter 200ms ease, text-decoration-color 100ms ease-out;
 }
 
-.ask-copy-done,
-.ask-copy[data-copied] .ask-copy-label:not(.ask-copy-done) {
+/* Only the label for the current status shows; the rest blur out in place. */
+.ask-copy-label:not(.ask-copy-idle),
+.ask-copy[data-status] .ask-copy-idle {
   opacity: 0;
   filter: blur(3px);
 }
 
-.ask-copy[data-copied] .ask-copy-done {
+.ask-copy[data-status="copied"] .ask-copy-done,
+.ask-copy[data-status="failed"] .ask-copy-failed {
   opacity: 1;
   filter: none;
 }
@@ -1325,28 +1327,30 @@ a {
   cursor: pointer;
   pointer-events: auto;
   -webkit-tap-highlight-color: transparent;
-  transition: background-color 200ms ease, filter 180ms, transform 160ms var(--ease-out);
+  /* The -6px margin keeps the focus ring (2px + 3px offset) inside the clip. */
+  clip-path: inset(-6px round 26px);
+  transition: background-color 200ms ease, filter 180ms, transform 160ms var(--ease-out),
+    clip-path 260ms var(--ease-out);
 }
 
+/* Open, the pill is clipped from the left down to the mascot alone. The button keeps
+   its width, so nothing is laid out again; clip-path also trims the hit area, so the
+   hidden label can't catch clicks meant for the card. */
 .ask[data-open] .ask-trigger {
   background: transparent;
+  clip-path: inset(-6px -6px -6px calc(100% - var(--mascot) - 14px) round 26px);
 }
 
-/* Open, the label folds away and the pill shrinks to the mascot alone. */
 .ask-label-clip {
-  display: grid;
-  grid-template-columns: 1fr;
-  overflow: hidden;
-  transition: grid-template-columns 260ms var(--ease-out), opacity 160ms ease;
+  transition: opacity 160ms var(--ease-out);
 }
 
 .ask[data-open] .ask-label-clip {
-  grid-template-columns: 0fr;
   opacity: 0;
 }
 
 .ask-label {
-  min-width: 0;
+  display: block;
   padding: 0 8px 0 10px;
   font-size: 12px;
   font-weight: 500;

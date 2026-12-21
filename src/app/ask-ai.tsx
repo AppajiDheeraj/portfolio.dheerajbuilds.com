@@ -25,6 +25,9 @@ const C = R_NOTCH * Math.SQRT2; // diegohaz's --c: notch center's inset from bot
 const R_CARD = 18; // card corners, matching the booking panel
 const OPEN_DELAY = 140;
 const CLOSE_DELAY = 380;
+// A click this soon after hover opened the card was aimed at opening it, so it pins
+// the card. Any later click on the pill closes it.
+const PIN_WINDOW = 500;
 
 type Pt = [number, number];
 
@@ -80,18 +83,43 @@ const assistants = (() => {
 
 const canHover = () => matchMedia("(hover: hover) and (pointer: fine)").matches;
 
+// For pages without the async Clipboard API, such as a phone opening the dev server
+// over the LAN (plain http). execCommand is deprecated but still the only fallback.
+function legacyCopy(text: string) {
+  const active = document.activeElement as HTMLElement | null;
+  const field = document.createElement("textarea");
+  field.value = text;
+  field.readOnly = true;
+  field.style.cssText = "position:fixed;top:0;left:0;opacity:0;pointer-events:none;font-size:16px";
+  document.body.append(field);
+  field.select();
+  field.setSelectionRange(0, text.length); // iOS ignores select() on a read-only field
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch {
+    ok = false;
+  }
+  field.remove();
+  active?.focus({ preventScroll: true });
+  return ok;
+}
+
+type CopyStatus = "idle" | "copied" | "failed";
+
 export function AskAI() {
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const hoverTimer = useRef(0);
   const copiedTimer = useRef(0);
+  const hoverOpenedAt = useRef(0);
   const id = useId();
 
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false); // opened by click: hover-out won't close it
   const [focusPanel, setFocusPanel] = useState(false); // opened from the keyboard
-  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<CopyStatus>("idle");
   const [cheer, setCheer] = useState(0); // bumps make the mascot cheer
   const [size, setSize] = useState({ w: 288, h: 200 });
 
@@ -147,8 +175,12 @@ export function AskAI() {
 
   const onPointerEnter = (e: ReactPointerEvent) => {
     if (e.pointerType === "touch" || !canHover()) return;
-    clearTimeout(hoverTimer.current);
-    hoverTimer.current = window.setTimeout(() => setOpen(true), OPEN_DELAY);
+    clearTimeout(hoverTimer.current); // cancels a pending hover close
+    if (open) return; // back inside before it closed: it never left
+    hoverTimer.current = window.setTimeout(() => {
+      hoverOpenedAt.current = performance.now();
+      setOpen(true);
+    }, OPEN_DELAY);
   };
 
   const onPointerLeave = (e: ReactPointerEvent) => {
@@ -159,7 +191,8 @@ export function AskAI() {
 
   const onTrigger = (e: MouseEvent) => {
     clearTimeout(hoverTimer.current);
-    if (open && pinned) {
+    const justHoverOpened = open && !pinned && performance.now() - hoverOpenedAt.current < PIN_WINDOW;
+    if (open && !justHoverOpened) {
       close();
       return;
     }
@@ -169,15 +202,17 @@ export function AskAI() {
   };
 
   const copy = async () => {
+    let ok = false;
     try {
       await navigator.clipboard.writeText(profile.askAiPrompt);
-      setCopied(true);
-      setCheer((n) => n + 1);
-      clearTimeout(copiedTimer.current);
-      copiedTimer.current = window.setTimeout(() => setCopied(false), 1600);
+      ok = true;
     } catch {
-      // Clipboard blocked: the assistant links still work.
+      ok = legacyCopy(profile.askAiPrompt);
     }
+    setCopyStatus(ok ? "copied" : "failed");
+    if (ok) setCheer((n) => n + 1);
+    clearTimeout(copiedTimer.current);
+    copiedTimer.current = window.setTimeout(() => setCopyStatus("idle"), ok ? 1600 : 2600);
   };
 
   const style = { "--mascot": `${MASCOT}px`, "--notch": `${C}px` } as CSSProperties;
@@ -226,7 +261,12 @@ export function AskAI() {
           </ul>
           {/* A text link, not a tile: underline on hover, like the bio's links. Both labels
               share one grid cell so the swap blurs across without shifting anything. */}
-          <button type="button" className="ask-copy" data-copied={copied || undefined} onClick={copy}>
+          <button
+            type="button"
+            className="ask-copy"
+            data-status={copyStatus === "idle" ? undefined : copyStatus}
+            onClick={copy}
+          >
             <span className="ask-copy-icon" aria-hidden="true">
               <svg viewBox="0 0 16 16" className="ask-copy-glyph ask-copy-glyph-copy">
                 <rect x="5.5" y="5.5" width="8" height="8" rx="2" />
@@ -237,11 +277,14 @@ export function AskAI() {
               </svg>
             </span>
             <span className="ask-copy-text">
-              <span className="ask-copy-label" aria-hidden={copied || undefined}>Copy the prompt instead</span>
-              <span className="ask-copy-label ask-copy-done" aria-hidden={!copied || undefined}>Copied to clipboard</span>
+              <span className="ask-copy-label ask-copy-idle" aria-hidden={copyStatus !== "idle" || undefined}>Copy the prompt instead</span>
+              <span className="ask-copy-label ask-copy-done" aria-hidden={copyStatus !== "copied" || undefined}>Copied to clipboard</span>
+              <span className="ask-copy-label ask-copy-failed" aria-hidden={copyStatus !== "failed" || undefined}>Browser blocked copying</span>
             </span>
           </button>
-          <span className="visually-hidden" aria-live="polite">{copied ? "Prompt copied" : ""}</span>
+          <span className="visually-hidden" aria-live="polite">
+            {copyStatus === "copied" ? "Prompt copied" : copyStatus === "failed" ? "Couldn’t copy the prompt. Use an assistant link instead." : ""}
+          </span>
         </div>
       </div>
 

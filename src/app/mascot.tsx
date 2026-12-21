@@ -48,6 +48,8 @@ const CYCLE: [Mood, number][] = [
 ];
 
 const SLEEP_AFTER = 20_000; // ms without pointer movement
+// Once asleep this long, the loop stops so the page can go idle. Any input wakes it.
+const STOP_AFTER = 60_000;
 const EYE_W = 3.4;
 const EYE_H = 7;
 const SPHERE = 12.5; // radius the eyes ride on
@@ -93,14 +95,17 @@ export function Mascot({ open, cheer, watch }: Props) {
   const smileRefs = useRef<(SVGPathElement | null)[]>([]);
   const external = useRef({ open, cheerUntil: 0 });
   const redrawRef = useRef<(() => void) | null>(null); // set only under reduced motion, where nothing loops
+  const wakeRef = useRef<(() => void) | null>(null); // restarts the loop after it stopped to doze
 
   useEffect(() => {
     external.current.open = open;
+    wakeRef.current?.();
   }, [open]);
 
   useEffect(() => {
     if (!cheer) return;
     external.current.cheerUntil = performance.now() + 1500;
+    wakeRef.current?.();
     redrawRef.current?.();
     const id = window.setTimeout(() => redrawRef.current?.(), 1550);
     return () => clearTimeout(id);
@@ -115,6 +120,15 @@ export function Mascot({ open, cheer, watch }: Props) {
     let pointer: { x: number; y: number } | null = null;
     let lastMove = performance.now();
     let frame = 0;
+    let running = false;
+    // The mascot is fixed in place, so its center only changes on resize. Measuring it
+    // once here keeps getBoundingClientRect out of the per-frame loop.
+    let center = { x: 0, y: 0 };
+    const measure = () => {
+      const box = svg.getBoundingClientRect();
+      center = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    };
+    measure();
     let prev = 0;
     let t = 0; // seconds of animation time
     let cycleIndex = 0;
@@ -124,9 +138,7 @@ export function Mascot({ open, cheer, watch }: Props) {
 
     // Where to look, as yaw/pitch in degrees.
     const gaze = (): [number, number] => {
-      const box = svg.getBoundingClientRect();
-      const cx = box.left + box.width / 2;
-      const cy = box.top + box.height / 2;
+      const { x: cx, y: cy } = center;
       const focused = document.activeElement;
       let target = pointer;
       if (focused instanceof HTMLElement && watch.current?.contains(focused) && focused.matches(":focus-visible")) {
@@ -213,6 +225,18 @@ export function Mascot({ open, cheer, watch }: Props) {
       face.happy += (m.happy - face.happy) * kMood;
       face.lid = lidAt();
       render();
+      // Asleep with the eyes shut for long enough: stop until something wakes it.
+      if (now - lastMove > STOP_AFTER && !external.current.open && face.left < 0.15) {
+        cancelAnimationFrame(frame);
+        running = false;
+      }
+    };
+
+    const wake = () => {
+      if (running || reduce || document.hidden) return;
+      running = true;
+      prev = 0;
+      frame = requestAnimationFrame(tick);
     };
 
     // Reduced motion: no loop. The eyes jump to the pointer on each move.
@@ -226,9 +250,13 @@ export function Mascot({ open, cheer, watch }: Props) {
 
     const onMove = (e: PointerEvent) => {
       if (e.pointerType === "touch") return;
+      // Chrome fires pointermove at a resting cursor whenever the page under it repaints.
+      // Those aren't the visitor moving, so they mustn't keep the mascot awake.
+      if (pointer && pointer.x === e.clientX && pointer.y === e.clientY) return;
       pointer = { x: e.clientX, y: e.clientY };
       lastMove = performance.now();
       if (reduce) still();
+      else wake();
     };
     const onLeave = () => {
       pointer = null;
@@ -237,15 +265,18 @@ export function Mascot({ open, cheer, watch }: Props) {
     const onFocus = () => {
       lastMove = performance.now();
       if (reduce) still();
+      else wake();
     };
     // Don't animate in a background tab.
     const onVisibility = () => {
       if (reduce) return;
-      cancelAnimationFrame(frame);
-      prev = 0;
-      if (!document.hidden) frame = requestAnimationFrame(tick);
+      if (document.hidden) {
+        cancelAnimationFrame(frame);
+        running = false;
+      } else wake();
     };
 
+    window.addEventListener("resize", measure);
     window.addEventListener("pointermove", onMove, { passive: true });
     document.documentElement.addEventListener("pointerleave", onLeave);
     document.addEventListener("focusin", onFocus);
@@ -253,15 +284,20 @@ export function Mascot({ open, cheer, watch }: Props) {
     if (reduce) {
       redrawRef.current = still;
       still();
-    } else frame = requestAnimationFrame(tick);
+    } else {
+      wakeRef.current = wake;
+      wake();
+    }
 
     return () => {
       cancelAnimationFrame(frame);
+      window.removeEventListener("resize", measure);
       window.removeEventListener("pointermove", onMove);
       document.documentElement.removeEventListener("pointerleave", onLeave);
       document.removeEventListener("focusin", onFocus);
       document.removeEventListener("visibilitychange", onVisibility);
       redrawRef.current = null;
+      wakeRef.current = null;
     };
   }, [watch]);
 
