@@ -2,15 +2,16 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { DocIcon, GitHubIcon, MailIcon, XIcon } from "./icons";
 import { profile } from "./profile";
+import { siteUrl } from "./site";
 import { ThemeToggle } from "./theme-toggle";
 import { ContactButton } from "./contact-button";
 import { BookCall } from "./book-call";
 import { AskAI } from "./ask-ai";
 
-const title = "Dheeraj Builds | Portfolio";
-const description = "Dheeraj’s personal portfolio. Make it with intention.";
+const title = "Product Designer and Builder";
+const description = profile.seoDescription;
 const socialImage = {
-  url: "/portfolio-preview.png",
+  url: "/portfolio-preview.jpg",
   width: 1671,
   height: 941,
   alt: "Illustration of Dheeraj with a red panda and the words “Make it with intention.”",
@@ -19,21 +20,50 @@ const socialImage = {
 export const metadata: Metadata = {
   title: { absolute: title },
   description,
-  authors: [{ name: "Dheeraj" }],
-  alternates: { canonical: "/" },
+  alternates: { canonical: "/", types: { "text/plain": "/llms.txt" } },
   openGraph: {
-    type: "website",
+    type: "profile",
     url: "/",
-    siteName: "Dheeraj Builds",
+    siteName: profile.siteName,
+    locale: "en_US",
     title,
     description,
-    images: [{ ...socialImage, type: "image/png" }],
+    firstName: "Appaji",
+    lastName: "Dheeraj",
+    username: profile.handle,
+    images: [{ ...socialImage, type: "image/jpeg" }],
   },
   twitter: {
     card: "summary_large_image",
+    site: `@${profile.handle}`,
+    creator: `@${profile.handle}`,
     title,
     description,
     images: [{ url: socialImage.url, alt: socialImage.alt }],
+  },
+};
+
+// ProfilePage + Person, so search engines and LLMs tie this site to the same identity
+// as the GitHub, LinkedIn and X profiles in sameAs.
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "ProfilePage",
+  url: siteUrl,
+  name: title,
+  mainEntity: {
+    "@type": "Person",
+    "@id": `${siteUrl}/#person`,
+    name: profile.name,
+    alternateName: [profile.handle, "Dheeraj"],
+    url: siteUrl,
+    image: `${siteUrl}${profile.avatar.src}`,
+    description: profile.seoDescription,
+    jobTitle: profile.role,
+    email: `mailto:${profile.links.email}`,
+    alumniOf: { "@type": "CollegeOrUniversity", name: profile.school.name, alternateName: profile.school.alternateName, url: profile.school.href },
+    worksFor: profile.work.map(({ name, href }) => ({ "@type": "Organization", name, url: href })),
+    memberOf: profile.campus.map(({ name, href }) => ({ "@type": "Organization", name, url: href })),
+    sameAs: [profile.links.github, profile.links.linkedin, profile.links.twitter, profile.links.call],
   },
 };
 
@@ -41,7 +71,7 @@ const external = { target: "_blank", rel: "noopener noreferrer" } as const;
 
 type Org = { name: string; href: string; logo: string; inset?: boolean };
 
-// Personia's fan: overlapping tilted tiles that spread apart while the stack is hovered.
+// Fan stack: overlapping tilted tiles that spread apart while the stack is hovered.
 function LogoStack({ items }: { items: readonly Org[] }) {
   return (
     <span className="logo-stack">
@@ -57,16 +87,39 @@ function LogoStack({ items }: { items: readonly Org[] }) {
   );
 }
 
+// A margin note in pen: "Okay" is struck out and corrected to "Obsessed", pointing at the portrait.
+function HandNote() {
+  return (
+    <div className="hand-note" aria-hidden="true">
+      <span className="hand-note-line">
+        <span className="hand-note-fix">
+          <span className="hand-note-struck">Okay</span>
+          <span className="hand-note-correction">Obsessed</span>
+        </span>{" "}
+        with details
+      </span>
+      <svg className="hand-note-arrow" viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <path pathLength={1} d="M34 4c1 15-5 26-21 30" />
+        <path pathLength={1} d="m22 37-9-3 7.5-8" />
+      </svg>
+    </div>
+  );
+}
+
 export default function Home() {
   const { links } = profile;
 
   return (
     <main className="shell">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <section className="intro" aria-label="About">
         <header className="intro-top">
           <div className="profile-identity">
-            <div className="avatar">
-              <Image {...profile.avatar} alt="" loading="eager" />
+            <div className="avatar-anchor">
+              <div className="avatar">
+                <Image {...profile.avatar} alt="" loading="eager" sizes="105px" />
+              </div>
+              <HandNote />
             </div>
             <div className="identity">
               <h1 className="name">
@@ -89,8 +142,9 @@ export default function Home() {
 
         <div className="bio">
           <p>
-            I build software and pay close attention to what happens between a click and its
-            result. I’ve shipped work at <LogoStack items={profile.work} />, I’m an upcoming
+            I’m an independent product &amp; brand designer, and I work across web design, web
+            development and AI engineering. I pay close attention to what happens between a
+            click and its result. I’ve shipped work at <LogoStack items={profile.work} />, I’m an upcoming
             intern at <LogoStack items={profile.upcoming} />, and I build with student clubs
             like <LogoStack items={profile.campus} /> at NITK.
           </p>
