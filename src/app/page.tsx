@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import { DocIcon, GitHubIcon, MailIcon, VideoIcon, XIcon } from "./icons";
+import { DocIcon, GitHubIcon, MailIcon, XIcon } from "./icons";
 import { profile } from "./profile";
 import { siteUrl } from "./site";
 import { ThemeToggle } from "./theme-toggle";
 import { ContactButton } from "./contact-button";
+import { BookCall } from "./book-call";
+import { AskAI } from "./ask-ai";
 
 const title = "Product Designer and Builder";
 const description = profile.seoDescription;
@@ -135,9 +137,7 @@ export default function Home() {
           <ContactButton href={links.chat} variant="secondary" icon={<XIcon className="button-icon" />}>
             Let’s chat
           </ContactButton>
-          <ContactButton href={links.call} variant="primary" icon={<VideoIcon className="button-icon button-icon-video" />}>
-            Book a call
-          </ContactButton>
+          <BookCall />
         </div>
 
         <div className="bio">
@@ -180,6 +180,8 @@ export default function Home() {
           <span className="placeholder-label">Work coming soon</span>
         </div>
       </section>
+
+      <AskAI />
     </main>
   );
 }

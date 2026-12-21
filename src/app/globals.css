@@ -23,6 +23,16 @@
   /* Light spring with a small overshoot, sampled into linear(). */
   --spring: linear(0, 0.088 4%, 0.28 8%, 0.499 12%, 0.698 16%, 0.853 20%, 0.961 24.5%,
     1.026 28.6%, 1.057 32.7%, 1.064 36.7%, 1.053 42.9%, 1.03 55%, 1.01 70%, 1);
+  /* Booking panel: it takes --primary-bg, so these are its ink on that fill. */
+  --pop-fg: #ffffff;
+  --pop-muted: rgb(255 255 255 / 0.58);
+  --pop-faint: rgb(255 255 255 / 0.28);
+  --pop-line: rgb(255 255 255 / 0.1);
+  --pop-field: rgb(255 255 255 / 0.07);
+  --pop-hover: rgb(255 255 255 / 0.12);
+  --pop-accent: #ffffff;
+  --pop-on-accent: #111111;
+  --pop-shadow: rgb(0 0 0 / 0.22);
   --panel-padding: 30px;
   --frame-inset: 12px; /* work frame's gap to the window edges on desktop */
   --frame-radius: 10px;
@@ -48,6 +58,15 @@
   --tooltip-bg: #f5f5f5;
   --tooltip-fg: #141414;
   --tooltip-shadow: rgb(0 0 0 / 0.5);
+  --pop-fg: #111111;
+  --pop-muted: rgb(0 0 0 / 0.56);
+  --pop-faint: rgb(0 0 0 / 0.28);
+  --pop-line: rgb(0 0 0 / 0.1);
+  --pop-field: rgb(0 0 0 / 0.05);
+  --pop-hover: rgb(0 0 0 / 0.09);
+  --pop-accent: #111111;
+  --pop-on-accent: #ffffff;
+  --pop-shadow: rgb(0 0 0 / 0.55);
   color-scheme: dark;
 }
 
@@ -654,6 +673,917 @@ a {
   background: var(--page);
   font-size: 0.75rem;
   line-height: 1rem;
+}
+
+/* ---------- Book a call: the pill that grows into a booking panel ---------- */
+
+.book {
+  position: relative;
+  display: inline-flex;
+}
+
+/* Full-size panel laid over the pill. The parent carries the shadow because
+   drop-shadow follows the clipped shape; a box-shadow would be clipped away.
+   --pop-h is the measured height of the current step, so the card always hugs
+   its content; between steps it eases to the new height. */
+.book-pop {
+  --pop-h: 324px;
+  --pop-r: 18px;
+  position: absolute;
+  z-index: 20;
+  top: 0;
+  left: var(--pop-x);
+  width: var(--pop-w);
+  height: var(--pop-h);
+  filter: drop-shadow(0 18px 28px var(--pop-shadow));
+  pointer-events: none;
+}
+
+.book[data-open] .book-pop {
+  transition: height 320ms var(--ease-drawer);
+}
+
+.book-pop:not([data-ready]) {
+  display: none;
+}
+
+/* Closed: cropped to exactly the pill (same fill, same radius). Open: the whole card.
+   The open is a drawer curve; the close is quicker so dismissal feels immediate. */
+.book-panel {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--primary-bg);
+  color: var(--pop-fg);
+  clip-path: inset(0 calc(100% - var(--bx) - var(--bw)) calc(100% - var(--bh)) var(--bx) round calc(var(--bh) / 2));
+  visibility: hidden;
+  transition: clip-path 320ms var(--ease-out), visibility 0s 320ms;
+}
+
+.book[data-open] .book-panel {
+  clip-path: inset(0 round var(--pop-r));
+  visibility: visible;
+  pointer-events: auto;
+  transition: clip-path 420ms var(--ease-drawer), visibility 0s;
+}
+
+.book-panel :focus-visible {
+  outline-color: var(--pop-fg);
+  outline-offset: 1px;
+}
+
+/* The pill's label, pinned where the pill was. It blurs away as the panel opens
+   and returns as it closes, so the morph begins and ends on the real label. */
+.book-ghost {
+  position: absolute;
+  top: 0;
+  left: var(--bx);
+  display: grid;
+  place-items: center;
+  width: var(--bw);
+  height: var(--bh);
+  color: var(--primary-fg);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  transition: opacity 180ms var(--ease-out) 140ms, filter 180ms var(--ease-out) 140ms;
+}
+
+.book[data-open] .book-ghost {
+  opacity: 0;
+  filter: blur(4px);
+  transition: opacity 120ms var(--ease-out), filter 120ms var(--ease-out);
+}
+
+/* Content arrives a beat after the shape starts growing, from the pill's corner. */
+.book-body {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  padding: 14px;
+  opacity: 0;
+  filter: blur(6px);
+  transform: scale(0.96);
+  transform-origin: var(--bx) 0;
+  transition: opacity 120ms var(--ease-out), filter 120ms var(--ease-out), transform 200ms var(--ease-out);
+}
+
+.book[data-open] .book-body {
+  opacity: 1;
+  filter: blur(0);
+  transform: none;
+  transition: opacity 260ms var(--ease-out) 110ms, filter 260ms var(--ease-out) 110ms, transform 420ms var(--ease-drawer) 60ms;
+}
+
+.book-step {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Step and month changes slide in from the side they came from. */
+.book-step[data-dir],
+.book-cal[data-dir] {
+  transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out), filter 240ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    filter: blur(3px);
+    transform: translateX(14px);
+  }
+}
+
+.book-step[data-dir="-1"],
+.book-cal[data-dir="-1"] {
+  @starting-style {
+    transform: translateX(-14px);
+  }
+}
+
+.book-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+
+.book-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.book-title {
+  color: var(--pop-fg);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.book-sub {
+  overflow: hidden;
+  color: var(--pop-muted);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.book-tools {
+  display: flex;
+  gap: 2px;
+}
+
+.book-icon-btn,
+.book-day,
+.book-slot,
+.book-submit,
+.book-text-btn {
+  border: 0;
+  font: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.book-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pop-muted);
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, opacity 150ms ease, transform 160ms var(--ease-out);
+}
+
+.book-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.book-glyph {
+  width: 16px;
+  height: 16px;
+}
+
+.book-prev .book-glyph {
+  transform: scaleX(-1);
+}
+
+.book-cal {
+  display: grid;
+  gap: 4px;
+}
+
+.book-week,
+.book-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.book-week span {
+  color: var(--pop-faint);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.book-days {
+  row-gap: 2px;
+}
+
+.book-day {
+  position: relative;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pop-faint);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+  transition: background-color 150ms ease, color 200ms ease, transform 160ms var(--ease-out);
+}
+
+.book-day[data-today] {
+  box-shadow: inset 0 0 0 1px var(--pop-line);
+}
+
+.book-day[data-open] {
+  color: var(--pop-fg);
+  cursor: pointer;
+}
+
+/* A dot under every day that has a free slot. */
+.book-day[data-open]::after {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+  opacity: 0.45;
+  translate: -50% 0;
+}
+
+.book-day[data-selected] {
+  background: var(--pop-accent);
+  color: var(--pop-on-accent);
+}
+
+.book-foot {
+  color: var(--pop-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* Inline-block so the press scale applies: transforms skip inline boxes. */
+.book-text-btn {
+  display: inline-block;
+  padding: 0;
+  background: none;
+  color: var(--pop-fg);
+  text-decoration: underline;
+  text-decoration-color: var(--pop-muted);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: text-decoration-color 150ms ease, transform 160ms var(--ease-out);
+}
+
+/* Free times, three across. A long day scrolls, and only then does the bottom
+   fade, so a cut-off row reads as "more" without dimming a short list. */
+.book-slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  gap: 6px;
+  max-height: 226px;
+  margin: -3px;
+  padding: 3px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.book-slots[data-overflow] {
+  padding-bottom: 20px;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+}
+
+.book-slot {
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  background: var(--pop-field);
+  color: var(--pop-fg);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, transform 160ms var(--ease-out);
+}
+
+.book-slot[data-selected] {
+  background: var(--pop-accent);
+  color: var(--pop-on-accent);
+}
+
+.book-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.book-field {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  outline: none;
+  background: var(--pop-field);
+  box-shadow: inset 0 0 0 1px var(--pop-line);
+  color: var(--pop-fg);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  transition: box-shadow 150ms ease;
+}
+
+.book-field::placeholder {
+  color: var(--pop-muted);
+}
+
+.book-field:focus-visible,
+.book-field:focus {
+  box-shadow: inset 0 0 0 1.5px var(--pop-fg);
+}
+
+.book-notes {
+  height: 84px;
+  padding: 9px 12px;
+  resize: none;
+}
+
+.book-submit {
+  height: 36px;
+  border-radius: 10px;
+  background: var(--pop-accent);
+  color: var(--pop-on-accent);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 150ms ease, transform 160ms var(--ease-out);
+}
+
+.book-submit[data-busy] {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.book-error {
+  color: var(--pop-fg);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.book-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 18px 0 4px;
+  text-align: center;
+}
+
+.book-done .book-sub {
+  white-space: normal;
+}
+
+.book-done-mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: var(--pop-accent);
+  color: var(--pop-on-accent);
+}
+
+/* The tick draws itself once: the one moment of delight, on a screen seen once. */
+.book-done-check {
+  width: 22px;
+  height: 22px;
+  stroke-dasharray: 14;
+  animation: book-check 420ms var(--ease-out) 140ms both;
+}
+
+@keyframes book-check {
+  from {
+    stroke-dashoffset: 14;
+  }
+}
+
+.book-done-btn {
+  width: 120px;
+  margin-top: 14px;
+}
+
+.book-icon-btn:active,
+.book-day[data-open]:active,
+.book-slot:active,
+.book-submit:active,
+.book-text-btn:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .book-icon-btn:not(:disabled):hover {
+    background: var(--pop-hover);
+    color: var(--pop-fg);
+  }
+
+  .book-text-btn:hover {
+    text-decoration-color: var(--pop-fg);
+  }
+
+  .book-day[data-open]:not([data-selected]):hover,
+  .book-slot:not([data-selected]):hover {
+    background: var(--pop-hover);
+  }
+}
+
+/* iOS zooms into inputs under 16px. */
+@media (max-width: 860px), (pointer: coarse) {
+  .book-field {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 860px) {
+  .shell {
+    --panel-padding: 20px;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .intro {
+    overflow: visible;
+  }
+
+  .showcase {
+    padding: var(--panel-padding) var(--panel-padding) max(var(--panel-padding), env(safe-area-inset-bottom));
+  }
+
+  .placeholder {
+    width: 100%;
+    aspect-ratio: 1.568;
+  }
+}
+
+@media (pointer: coarse) {
+  .button::before {
+    position: absolute;
+    inset: -6px 0;
+    content: "";
+  }
+
+  /* Thumb-sized targets for the panel's back, month and close buttons: 36px wide
+     (no overlap with their 2px-apart neighbours) and 44px tall through ::before. */
+  .book-icon-btn {
+    position: relative;
+    width: 36px;
+    height: 36px;
+  }
+
+  .book-icon-btn::before {
+    position: absolute;
+    inset: -4px 0;
+    content: "";
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .theme-toggle,
+  .theme-icon-moon,
+  .theme-icon-sun,
+  .theme-toggle-ripple::after,
+  .link,
+  .logo-tile,
+  .logo-frame {
+    transition: none;
+  }
+
+  .logo-name {
+    transition: opacity 150ms ease;
+  }
+
+  /* No growing shape or sliding: the panel and its steps just fade. */
+  .book-panel,
+  .book[data-open] .book-panel {
+    clip-path: inset(0 round var(--pop-r));
+    opacity: 0;
+    transition: opacity 150ms ease, visibility 0s 150ms;
+  }
+
+  .book[data-open] .book-panel {
+    opacity: 1;
+    transition: opacity 150ms ease, visibility 0s;
+  }
+
+  .book-ghost {
+    display: none;
+  }
+
+  .book-body,
+  .book[data-open] .book-body {
+    filter: none;
+    transform: none;
+    transition: opacity 150ms ease;
+  }
+
+  .book-step[data-dir],
+  .book-cal[data-dir] {
+    transition: opacity 150ms ease;
+
+    @starting-style {
+      filter: none;
+      transform: none;
+    }
+  }
+
+  .book-done-check {
+    transition: none;
+    animation: none;
+  }
+
+  .book-icon-btn:active,
+  .book-day[data-open]:active,
+  .book-slot:active,
+  .book-submit:active,
+  .book-text-btn:active {
+    transform: none;
+  }
+
+  .button:active,
+  .theme-toggle:active,
+  .logo-tile:active,
+  .link:active {
+    transform: none;
+  }
+}
+
+/* "Ask AI" corner widget. The container is a zero-size anchor at the corner; the
+   card and the pill hang off its bottom-right and alone take pointer events. */
+.ask {
+  position: fixed;
+  z-index: 30;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+/* Grows out of the mascot's pocket: scaled from the notch's center. Exit is quicker. */
+.ask-pop {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: min(288px, calc(100vw - 24px));
+  opacity: 0;
+  transform: scale(0.92);
+  transform-origin: calc(100% - var(--notch)) calc(100% - var(--notch));
+  visibility: hidden;
+  transition: opacity 140ms var(--ease-out), transform 180ms var(--ease-out), visibility 0s 180ms;
+}
+
+.ask[data-open] .ask-pop {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 180ms var(--ease-out), transform 220ms var(--ease-out), visibility 0s;
+}
+
+.ask-pop:focus {
+  outline: none;
+}
+
+.ask-pop :focus-visible {
+  outline-color: var(--pop-fg);
+  outline-offset: 1px;
+}
+
+/* The notched shape. drop-shadow follows the path; a box-shadow would be a rectangle. */
+.ask-shape {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  fill: var(--primary-bg);
+  filter: drop-shadow(0 18px 28px var(--pop-shadow));
+}
+
+.ask-body {
+  position: relative;
+  padding: 16px 16px 14px;
+  color: var(--pop-fg);
+}
+
+.ask-title {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.ask-desc {
+  margin: 2px 0 12px;
+  color: var(--pop-muted);
+  text-wrap: pretty;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* One segmented row: inner corners tight, outer ends round (lnkiai's grouping). */
+.ask-list {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask-list li {
+  display: flex;
+}
+
+.ask-link {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 44px;
+  border-radius: 8px;
+  background: var(--pop-field);
+  color: var(--pop-fg);
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 150ms ease, transform 160ms var(--ease-out);
+}
+
+.ask-list li:first-child .ask-link {
+  border-radius: 22px 8px 8px 22px;
+}
+
+.ask-list li:last-child .ask-link {
+  border-radius: 8px 22px 22px 8px;
+}
+
+.ask-logo {
+  width: 18px;
+  height: 18px;
+}
+
+/* A plain text link: no tile, no fill. Underlined on hover with the bio links' hairline.
+   Left-aligned with the tiles, and short enough to stay clear of the mascot's pocket. */
+.ask-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 2 * var(--notch) + 12px);
+  /* The notch rises 2 × --notch from the card's bottom. This keeps the tile row 10px
+     above it (link 28px + body padding 14px below), which also centers the link on the mascot. */
+  margin-top: calc(2 * var(--notch) + 10px - 28px - 14px);
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--pop-muted);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 150ms ease, transform 160ms var(--ease-out);
+}
+
+.ask-copy[data-status] {
+  color: var(--pop-fg);
+}
+
+.ask-copy:focus-visible {
+  border-radius: 4px;
+}
+
+.ask-copy-icon {
+  position: relative;
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+
+.ask-copy-glyph {
+  position: absolute;
+  inset: 0;
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: opacity 200ms ease, transform 260ms var(--ease-out), filter 200ms ease;
+}
+
+.ask-copy-glyph-check,
+.ask-copy[data-status="copied"] .ask-copy-glyph-copy {
+  opacity: 0;
+  filter: blur(2px);
+  transform: scale(0.6);
+}
+
+.ask-copy[data-status="copied"] .ask-copy-glyph-check {
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+
+/* Both labels stacked in one cell: the swap can't shift the layout. */
+.ask-copy-text {
+  display: grid;
+}
+
+.ask-copy-label {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+  text-decoration-line: underline;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  transition: opacity 200ms ease, filter 200ms ease, text-decoration-color 100ms ease-out;
+}
+
+/* Only the label for the current status shows; the rest blur out in place. */
+.ask-copy-label:not(.ask-copy-idle),
+.ask-copy[data-status] .ask-copy-idle {
+  opacity: 0;
+  filter: blur(3px);
+}
+
+.ask-copy[data-status="copied"] .ask-copy-done,
+.ask-copy[data-status="failed"] .ask-copy-failed {
+  opacity: 1;
+  filter: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The mascot's center sits exactly on the notch's center. */
+.ask-trigger {
+  position: absolute;
+  right: calc(var(--notch) - var(--mascot) / 2 - 4px);
+  bottom: calc(var(--notch) - var(--mascot) / 2 - 4px);
+  display: flex;
+  align-items: center;
+  width: max-content; /* the anchor is zero-width; don't shrink to min-content */
+  padding: 4px;
+  border: 0;
+  border-radius: 100px;
+  background: var(--pill);
+  color: var(--heading);
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+  /* The -6px margin keeps the focus ring (2px + 3px offset) inside the clip. */
+  clip-path: inset(-6px round 26px);
+  transition: background-color 200ms ease, filter 180ms, transform 160ms var(--ease-out),
+    clip-path 260ms var(--ease-out);
+}
+
+/* Open, the pill is clipped from the left down to the mascot alone. The button keeps
+   its width, so nothing is laid out again; clip-path also trims the hit area, so the
+   hidden label can't catch clicks meant for the card. */
+.ask[data-open] .ask-trigger {
+  background: transparent;
+  clip-path: inset(-6px -6px -6px calc(100% - var(--mascot) - 14px) round 26px);
+}
+
+.ask-label-clip {
+  transition: opacity 160ms var(--ease-out);
+}
+
+.ask[data-open] .ask-label-clip {
+  opacity: 0;
+}
+
+.ask-label {
+  display: block;
+  padding: 0 8px 0 10px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.ask-mascot {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+
+.ask-mascot-body {
+  fill: var(--primary-bg);
+}
+
+.ask-mascot-eye {
+  fill: var(--primary-fg);
+}
+
+.ask-mascot-smile {
+  fill: none;
+  stroke: var(--primary-fg);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+}
+
+/* Squishes into the press and springs back on release. */
+.ask-mascot-squish {
+  transform-box: view-box;
+  transform-origin: 50% 100%;
+  transition: transform 420ms var(--spring);
+}
+
+.ask-trigger:active .ask-mascot-squish {
+  transform: scale(1.08, 0.88);
+  transition-duration: 120ms;
+  transition-timing-function: var(--ease-out);
+}
+
+.ask-trigger:active,
+.ask-link:active,
+.ask-copy:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ask:not([data-open]) .ask-trigger:hover {
+    filter: brightness(0.96);
+  }
+
+  .ask-link:hover {
+    background: var(--pop-hover);
+  }
+
+  .ask-copy:hover {
+    color: var(--pop-fg);
+  }
+
+  .ask-copy:hover .ask-copy-label {
+    text-decoration-color: var(--pop-muted);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-pop,
+  .ask[data-open] .ask-pop {
+    transform: none;
+  }
+
+  .ask-label-clip,
+  .ask-trigger,
+  .ask-link,
+  .ask-copy {
+    transition: opacity 150ms ease, background-color 150ms ease;
+  }
+
+  .ask-trigger:active,
+  .ask-link:active,
+  .ask-copy:active,
+  .ask-trigger:active .ask-mascot-squish {
+    transform: none;
+  }
+
+  .ask-copy-glyph,
+  .ask-copy-label {
+    filter: none !important;
+    transform: none !important;
+  }
 }
 
 /* 404 and 500: the status code alone, centered in the viewport. */
