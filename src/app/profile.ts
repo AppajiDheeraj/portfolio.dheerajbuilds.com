@@ -3,7 +3,9 @@ export const profile = {
   name: "Appaji Dheeraj",
   handle: "AppajiDheeraj",
   avatar: { src: "/profile-pic.webp", width: 1024, height: 1024 },
-  description: "I build software and pay close attention to what happens between a click and its result.",
+  description:
+    "I’m an independent product & brand designer, and I work across web design, web development and AI engineering. " +
+    "I pay close attention to what happens between a click and its result.",
   // Inline bio logos, shown as a fanned stack. Logos fill their tile; `inset` pads
   // transparent marks that would otherwise touch the edge.
   work: [{ name: "Praxon Informatics", href: "https://www.praxoninfo.com/", logo: "/affiliations/praxon.png", inset: true }],
@@ -24,14 +26,15 @@ export const profile = {
   },
   site: "https://portfolio.dheerajbuilds.com",
   // Search and social copy. The title follows "Name — Role | Project".
-  role: "Software Builder",
+  role: "Product & Brand Designer",
   siteName: "Dheeraj Builds",
   seoDescription:
-    "Appaji Dheeraj builds software at NITK, with shipped work at Praxon Informatics and an upcoming internship at NatWest Group.",
+    "Appaji Dheeraj is an independent product & brand designer working across web design, web development and AI engineering. " +
+    "Shipped work at Praxon Informatics; upcoming intern at NatWest Group.",
   school: { name: "National Institute of Technology Karnataka", alternateName: "NITK", href: "https://www.nitk.ac.in/" },
   // The question the "Ask AI" widget hands to ChatGPT, Claude, Gemini or Perplexity.
   askAiPrompt:
-    "Tell me about Appaji Dheeraj (@AppajiDheeraj), a software builder studying at NITK. " +
+    "Tell me about Appaji Dheeraj (@AppajiDheeraj), an independent product and brand designer at NITK who also works on web development and AI engineering. " +
     "Start with https://portfolio.dheerajbuilds.com, then check https://github.com/AppajiDheeraj, " +
     "https://www.linkedin.com/in/appaji-dheeraj/ and https://x.com/AppajiDheeraj. " +
     "Summarize what Appaji builds, where Appaji has worked, and what Appaji seems to care about.",

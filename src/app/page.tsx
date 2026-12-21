@@ -142,8 +142,9 @@ export default function Home() {
 
         <div className="bio">
           <p>
-            I build software and pay close attention to what happens between a click and its
-            result. I’ve shipped work at <LogoStack items={profile.work} />, I’m an upcoming
+            I’m an independent product &amp; brand designer, and I work across web design, web
+            development and AI engineering. I pay close attention to what happens between a
+            click and its result. I’ve shipped work at <LogoStack items={profile.work} />, I’m an upcoming
             intern at <LogoStack items={profile.upcoming} />, and I build with student clubs
             like <LogoStack items={profile.campus} /> at NITK.
           </p>
