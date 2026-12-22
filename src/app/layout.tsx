@@ -3,6 +3,7 @@ import { Caveat, Geist } from "next/font/google";
 import { Agentation } from "agentation";
 import { profile } from "./profile";
 import { siteUrl } from "./site";
+import { splashGate } from "./splash";
 import { WebMCP } from "./webmcp";
 import "./globals.css";
 
@@ -39,7 +40,7 @@ export const viewport: Viewport = {
 };
 
 // Runs before first paint so a saved or system dark theme never flashes light.
-const themeScript = `var root=document.documentElement,t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";try{var saved=localStorage.getItem("theme");if(saved==="light"||saved==="dark")t=saved}catch(e){}root.dataset.theme=t;root.classList.toggle("dark",t==="dark");`;
+const themeScript = `var root=document.documentElement,t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";try{var saved=localStorage.getItem("theme");if(saved==="light"||saved==="dark")t=saved}catch(e){}root.dataset.theme=t;root.classList.toggle("dark",t==="dark");${splashGate}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

@@ -3,6 +3,7 @@ import Image from "next/image";
 import { DocIcon, GitHubIcon, MailIcon, XIcon } from "./icons";
 import { profile } from "./profile";
 import { siteUrl } from "./site";
+import { Splash } from "./splash";
 import { ThemeToggle } from "./theme-toggle";
 import { ContactButton } from "./contact-button";
 import { BookCall } from "./book-call";
@@ -111,19 +112,25 @@ export default function Home() {
 
   return (
     <main className="shell">
+      <Splash />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <section className="intro" aria-label="About">
         <header className="intro-top">
           <div className="profile-identity">
             <div className="avatar-anchor">
               <div className="avatar">
-                <Image {...profile.avatar} alt="" loading="eager" sizes="105px" />
+                {/* Sized for the intro, where the face crop draws it at about twice its size here. */}
+                <Image {...profile.avatar} alt="" loading="eager" quality={90} sizes="(max-width: 860px) 165px, 232px" />
               </div>
               <HandNote />
             </div>
             <div className="identity">
               <h1 className="name">
-                <a className="identity-link" href={links.linkedin} {...external}>{profile.name}</a>
+                <a className="identity-link" href={links.linkedin} {...external}>
+                  {/* The intro flies the last word of the name into place, then brings in the rest. */}
+                  <span className="name-lead">{profile.name.slice(0, profile.name.lastIndexOf(" "))}</span>{" "}
+                  <span className="name-word">{profile.name.slice(profile.name.lastIndexOf(" ") + 1)}</span>
+                </a>
               </h1>
               <p className="handle">
                 <a className="identity-link" href={links.twitter} {...external}>@{profile.handle.toLowerCase()}</a>
