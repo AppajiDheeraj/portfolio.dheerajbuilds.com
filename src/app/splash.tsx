@@ -6,8 +6,8 @@
 // play() is stringified into that script, so it can only use what is declared inside it.
 
 // Runs in <head>, before first paint, so the page never flashes ahead of the intro.
-// Home page only, once per tab, never with reduced motion.
-export const splashGate = `try{if(location.pathname==="/"&&!sessionStorage.getItem("splash")&&!matchMedia("(prefers-reduced-motion: reduce)").matches)root.dataset.splash=""}catch(e){}`;
+// Home page only, once per visitor, never with reduced motion.
+export const splashGate = `try{if(location.pathname==="/"&&!localStorage.getItem("splash")&&!matchMedia("(prefers-reduced-motion: reduce)").matches)root.dataset.splash=""}catch(e){}`;
 
 function play() {
   const root = document.documentElement;
@@ -22,7 +22,7 @@ function play() {
   // and pulls back to the full picture on the way home.
   const FACE = "translate(-1.1%, 18.1%) scale(1.384)";
   const FADE_MS = 300;
-  const HOLD_MS = 1100; // from the first word appearing; time to read the line and take in the face
+  const HOLD_MS = 950; // from the first word appearing; time to read the line and take in the face
   const FLIGHT_MS = 700;
   const TRAIL_MS = 40; // the name leaves a beat after the portrait, so it never passes behind it
   const JOIN_MS = 380; // into the flight, when "Appaji" starts to show beside "Dheeraj"
@@ -34,6 +34,7 @@ function play() {
   const LOAD_WAIT_MS = 900; // on a slow connection, skip the intro and show the page
 
   const splash = document.querySelector<HTMLElement>(".splash")!;
+  const dots = document.querySelector<HTMLElement>(".splash-dots")!;
   const im = document.querySelector<HTMLElement>(".splash-im")!;
   const avatar = document.querySelector<HTMLElement>(".avatar")!;
   const name = document.querySelector<HTMLElement>(".name-word")!;
@@ -81,7 +82,7 @@ function play() {
 
   const intro = async () => {
     await seen();
-    sessionStorage.setItem("splash", "1");
+    localStorage.setItem("splash", "1");
     skipOn.forEach((type) => addEventListener(type, finish, { passive: true }));
 
     // Nothing appears until the whole line can, so the portrait never leaves a hole in it.
@@ -117,12 +118,14 @@ function play() {
     run(avatar, [{ transform: avatarStart, borderRadius: "50%" }], 0);
     run(image, [{ transform: FACE }], 0);
     run(name, [{ transform: nameStart }], 0);
-    [im, avatar, name].forEach((el) => run(el, fadeIn, FADE_MS));
+    [dots, im, avatar, name].forEach((el) => run(el, fadeIn, FADE_MS));
     await wait(HOLD_MS);
     if (done) return;
 
     // Home. "I'm" clears out as the other two leave, on one curve, with nothing else on screen.
     run(im, [{ opacity: 1 }, { opacity: 0 }], 160);
+    // The dots go with it, so the name crosses a clean page.
+    run(dots, [{ opacity: 1 }, { opacity: 0 }], FADE_MS);
     // Kept apart from the flight: radius can't run on the compositor, and sharing one animation
     // would drag the flight onto the main thread while the page is still loading.
     run(avatar, [{ borderRadius: "50%" }, { borderRadius: card }], FLIGHT_MS, 0, EASE_FLIGHT);
@@ -147,6 +150,7 @@ export function Splash() {
   return (
     <>
       <div className="splash" aria-hidden="true">
+        <div className="splash-dots" />
         <span className="splash-im">I’m</span>
       </div>
       <script dangerouslySetInnerHTML={{ __html: `addEventListener("DOMContentLoaded",${play.toString()})` }} />

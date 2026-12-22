@@ -1,5 +1,6 @@
 :root {
   --page: #fcfcfc;
+  --splash-dot: #bebebe;
   --surface: #f3f3f3;
   --pill: #f2f2f2;
   --divider: rgb(0 0 0 / 0.08);
@@ -43,6 +44,7 @@
 
 :root[data-theme="dark"] {
   --page: #0f0f0f;
+  --splash-dot: #505050;
   --numeral: #4a4a4a;
   --scene-glow: rgb(255 255 255 / 0.07);
   --surface: #1b1b1b;
@@ -1927,6 +1929,29 @@ html {
   white-space: nowrap;
   cursor: default;
   user-select: none;
+}
+
+/* A designer's canvas: dots gather around the line and dissolve before the edges, so there is no
+   visible border and the portrait lands in a clean corner. The first mask clears a pocket for the
+   line (in em, so it scales with it); the second is the falloff, eased so it never shows a ring. */
+.splash-dots {
+  --pocket: radial-gradient(ellipse 7.5em 3.8em at center, transparent 58%, #000);
+  --falloff: radial-gradient(
+    ellipse 62% 66% at center,
+    #000 25%,
+    rgb(0 0 0 / 0.72) 45%,
+    rgb(0 0 0 / 0.32) 68%,
+    rgb(0 0 0 / 0.08) 87%,
+    transparent
+  );
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(var(--splash-dot) 0.65px, transparent 0.95px) center / 18px 18px;
+  -webkit-mask-image: var(--pocket), var(--falloff);
+  -webkit-mask-composite: source-in;
+  mask-image: var(--pocket), var(--falloff);
+  mask-composite: intersect;
 }
 
 .splash-im {
