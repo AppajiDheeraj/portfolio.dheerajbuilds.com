@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
+import { preload } from "react-dom";
 import { ArrowLeftIcon } from "./icons";
 import { profile } from "./profile";
 
@@ -12,19 +12,22 @@ export const metadata: Metadata = {
 // The van sits on the bottom edge with a big fading "404" behind it.
 const van = {
   src: "/404/van.webp",
-  width: 1510,
-  height: 1006,
+  srcSet: "/404/van-400.webp 400w, /404/van-840.webp 840w, /404/van.webp 1280w",
+  // The art uses 72% of the stage height and is capped by the panel width.
+  sizes: "(max-width: 860px) calc(100vw - 40px), min(calc(100vw - 60px), calc(108dvh - 245px))",
+  width: 1280,
+  height: 853,
   alt: "Dheeraj with a coffee and his red panda with a laptop, sitting on the roof of an orange camper van.",
 };
 
 export default function NotFound() {
+  preload("/404/grass.webp", { as: "image" });
+
   return (
     <main className="lost">
       <header className="lost-top">
         <Link className="lost-brand" href="/" aria-label={`${profile.siteName} portfolio, home`}>
-          <span className="lost-avatar">
-            <Image {...profile.avatar} alt="" loading="eager" sizes="28px" />
-          </span>
+          <img className="lost-avatar" src="/icon.svg" alt="" width={28} height={28} />
           <span className="lost-wordmark" aria-hidden="true">{profile.siteName}</span>
         </Link>
         <Link className="button button-secondary" href="/">
@@ -45,7 +48,7 @@ export default function NotFound() {
       <figure className="lost-scene">
         <div className="lost-art">
           <p className="lost-numeral" aria-hidden="true">404</p>
-          <Image {...van} preload sizes="(max-width: 860px) 100vw, 900px" />
+          <img {...van} fetchPriority="high" />
         </div>
       </figure>
 
