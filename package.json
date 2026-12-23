@@ -8,24 +8,20 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "typecheck": "tsc --noEmit",
+    "dev": "astro dev",
+    "build": "astro build",
+    "typecheck": "astro check",
     "baseline": "LIVE=1 playwright test --update-snapshots=all",
-    "test": "playwright test"
-  },
-  "dependencies": {
-    "next": "^16.5.3",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "test": "playwright test",
+    "preview": "astro preview"
   },
   "devDependencies": {
+    "@astrojs/check": "^0.9.12",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
-    "@types/react": "^19.3.4",
-    "@types/react-dom": "^19.3.0",
-    "agentation": "^3.1.2",
-    "typescript": "^7.1.2"
+    "typescript": "^6.0.3"
+  },
+  "dependencies": {
+    "astro": "^7.5.3"
   }
 }

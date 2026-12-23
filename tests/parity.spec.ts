@@ -99,14 +99,17 @@ const motion = async (target: Locator) => {
 };
 
 // Screenshots forgive small color differences, so colors are also compared as text.
+// Skips what only the framework sees, the finished intro, and closed panels, which may not be loaded yet.
 const looks = (page: Page, selector: string) =>
   page.locator(selector).evaluateAll(async (els) => {
     await Promise.allSettled(els.flatMap((el) => el.getAnimations({ subtree: true })).map((a) => a.finished));
     const keys = ["color", "backgroundColor", "backgroundImage", "borderColor", "boxShadow", "opacity", "filter", "transform", "translate", "scale", "rotate", "fill", "textDecorationColor", "cursor", "transition", "animation"] as const;
-    const all = els.flatMap((el) => [el, ...el.querySelectorAll("*")]).flatMap((el) => ["", "::before", "::after"].flatMap((pseudo) => {
+    const skip = "script, style, [hidden], next-route-announcer, html:not([data-splash]) .splash, :is(.book, .ask):not([data-open]) :is(.book-pop, .ask-pop)";
+    const all = els.flatMap((el) => [el, ...el.querySelectorAll("*")]).filter((el) => !el.closest(skip) && !el.matches("g:not([class])")).flatMap((el) => ["", "::before", "::after"].flatMap((pseudo) => {
       const style = getComputedStyle(el, pseudo);
       if (pseudo && style.content === "none") return [];
-      return `${el.getAttribute("class") ?? el.tagName}${pseudo}: ${pseudo && `${style.width} ${style.height} `}${keys.map((key) => style[key]).join(" | ").replace(/url\([^)]*\)/g, "url()")}`;
+      const name = (el !== document.documentElement && el.getAttribute("class")?.trim()) || el.tagName;
+      return `${name}${pseudo}: ${pseudo && `${style.width} ${style.height} `}${keys.map((key) => (el.matches("img") && /color/i.test(key) ? "" : style[key])).join(" | ").replace(/url\([^)]*\)/g, "url()")}`;
     }));
     return [...new Set(all)];
   });
@@ -123,8 +126,15 @@ const states = async (page: Page, selector: string) => {
 
 const trigger = (page: Page) => page.locator(".book > button");
 const panel = (page: Page) => page.locator(".book-panel");
+// Focus preloads a panel, so what follows doesn't race its download.
+const preload = async (button: Locator) => {
+  await button.focus();
+  await button.page().locator(".book-pop, .ask-pop").first().waitFor({ state: "attached" });
+  await settle(button.page());
+};
 const openBook = async (page: Page) => {
-  await trigger(page).click();
+  await press(trigger(page));
+  await expect(page.locator(".book-foot")).toContainText("Times in");
   await settle(page);
 };
 // Clicks once the panel is still; Playwright scrolls the page around when its target is moving.
@@ -302,9 +312,9 @@ test("booking", async ({ page }) => {
     focus.push(await focused(page));
     await shot(page, name);
     expect(await panel(page).ariaSnapshot()).toMatchSnapshot(`${name}.txt`);
-    json(await looks(page, ".book-panel"), `${name}-looks`);
+    json(await looks(page, ".book"), `${name}-looks`);
   };
-  await press(trigger(page));
+  await openBook(page);
   await step("1-month");
   await press(page.getByLabel("Next month"));
   await step("2-next-month");
@@ -328,7 +338,7 @@ test("booking", async ({ page }) => {
   await press(page.getByText("Done", { exact: true }));
   await settle(page);
   focus.push(await focused(page));
-  await press(trigger(page));
+  await openBook(page);
   await step("8-fresh");
   json(focus, "focus");
   json(calls, "requests");
@@ -374,8 +384,7 @@ test("booking validates and sends once", async ({ page }) => {
   const calls = await open(page, "/", { cal });
   await trigger(page).hover();
   await expect.poll(() => calls.length, "hovering fetches the times").toBe(1);
-  await press(trigger(page));
-  await settle(page);
+  await openBook(page);
   await press(page.locator('[data-day="2027-01-21"]'));
   await press(page.locator(".book-slot").first());
   await press(page.locator(".book-submit"));
@@ -410,8 +419,7 @@ test("booking keyboard and dismissal", async ({ page }) => {
     await settle(page, 400);
     seen.push(`${name}: ${await isOpen()} ${await focused(page)}`);
   };
-  await trigger(page).focus();
-  await settle(page);
+  await preload(trigger(page));
   for (const name of ["Enter", "ArrowRight", "ArrowDown", "ArrowUp", "ArrowLeft", "End", "ArrowDown", "ArrowDown", "Shift+Tab", "Tab", "Escape", "Enter", "Enter", "Enter", "Tab", "Shift+Tab", "Shift+Tab", "Enter", "Escape", "Space"]) await key(name);
   await page.mouse.click(1200, 100);
   await settle(page, 400);
@@ -427,8 +435,7 @@ test("booking opens on the first month with times", async ({ page }) => {
 
 test("booking motion", async ({ page }) => {
   await open(page);
-  await trigger(page).focus();
-  await settle(page);
+  await preload(trigger(page));
   const log: Record<string, string[]> = { open: await motion(trigger(page)) };
   await settle(page);
   log.month = await motion(page.getByLabel("Next month"));
@@ -447,6 +454,7 @@ test("ask ai", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await open(page);
   await press(ask(page));
+  await expect.poll(() => askOpen(page)).toBe(true);
   await shot(page, "open");
   json(await looks(page, ".ask"), "looks");
   expect(await page.locator(".ask-pop").ariaSnapshot()).toMatchSnapshot("aria.txt");
@@ -493,7 +501,7 @@ test("ask ai hover, pin and keyboard", async ({ page }) => {
   await ask(page).hover();
   await page.clock.runFor(100);
   await log("hover 100ms");
-  await page.waitForLoadState("networkidle");
+  await page.locator(".ask-pop").waitFor({ state: "attached" });
   await page.clock.runFor(60);
   await log("hover 160ms");
   await page.mouse.move(600, 400);
@@ -524,9 +532,7 @@ test("ask ai hover, pin and keyboard", async ({ page }) => {
 
 test("ask ai motion", async ({ page }) => {
   await open(page);
-  await askButton(page).focus();
-  await askButton(page).dispatchEvent("pointerenter");
-  await settle(page);
+  await preload(askButton(page));
   const log: Record<string, string[]> = { open: await motion(askButton(page)) };
   log.close = await motion(askButton(page));
   json(log, "log");
@@ -557,13 +563,12 @@ for (const name of ["home", "booking", "ask"]) {
     await open(page);
     if (name === "home") {
       json(await animations(page, "body"), "animations");
+      json(await looks(page, "html, .shell"), "looks");
       if (!mobile()) await page.mouse.move(100, 100);
       return shot(page, "page");
     }
     const target = name === "ask" ? askButton(page) : trigger(page);
-    await target.dispatchEvent("pointerenter");
-    await target.focus();
-    await settle(page);
+    await preload(target);
     json(await motion(target), "motion");
     await shot(page, "open");
   });

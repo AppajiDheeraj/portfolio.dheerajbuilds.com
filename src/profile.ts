@@ -2,18 +2,18 @@
 export const profile = {
   name: "Appaji Dheeraj",
   handle: "AppajiDheeraj",
-  avatar: { src: "/profile-pic.webp", width: 1024, height: 1024 },
+  avatar: "/profile-pic.webp",
   description:
     "I’m an independent product & brand designer, and I work across web design, web development and AI engineering. " +
     "I pay close attention to what happens between a click and its result.",
   // Inline bio logos, shown as a fanned stack. Logos fill their tile; `inset` pads
   // transparent marks that would otherwise touch the edge.
-  work: [{ name: "Praxon Informatics", href: "https://www.praxoninfo.com/", logo: "/affiliations/praxon.png", inset: true }],
-  upcoming: [{ name: "NatWest Group", href: "https://www.natwestgroup.com/", logo: "/affiliations/natwest-group.png" }],
+  work: [{ name: "Praxon Informatics", href: "https://www.praxoninfo.com/", logo: "praxon.png", inset: true }],
+  upcoming: [{ name: "NatWest Group", href: "https://www.natwestgroup.com/", logo: "natwest-group.png" }],
   campus: [
-    { name: "IET NITK", href: "https://iet.nitk.ac.in/", logo: "/affiliations/iet.png", inset: true },
-    { name: "WEC NITK", href: "https://webclub.nitk.ac.in/", logo: "/affiliations/wec-nitk.png" },
-    { name: "TEDx NITK", href: "https://www.ted.com/tedx/events?q=NITK", logo: "/affiliations/tedx.svg" },
+    { name: "IET NITK", href: "https://iet.nitk.ac.in/", logo: "iet.png", inset: true },
+    { name: "WEC NITK", href: "https://webclub.nitk.ac.in/", logo: "wec-nitk.png" },
+    { name: "TEDx NITK", href: "https://www.ted.com/tedx/events?q=NITK", logo: "tedx.svg" },
   ],
   links: {
     twitter: "https://x.com/AppajiDheeraj",

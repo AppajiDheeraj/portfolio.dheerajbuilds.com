@@ -1,9 +1,6 @@
 import { profile } from "../profile";
-import { siteUrl } from "../site";
 
 // https://llmstxt.org: an H1, a blockquote summary, then H2 sections of annotated links.
-export const dynamic = "force-static";
-
 const list = (items: readonly { name: string; href: string }[]) => items.map(({ name, href }) => `- [${name}](${href})`).join("\n");
 
 const body = `# ${profile.name}
@@ -14,7 +11,7 @@ ${profile.name} has shipped work at ${profile.work.map((o) => o.name).join(", ")
 
 ## Profiles
 
-- [Portfolio](${siteUrl}): the one-page portfolio this file describes
+- [Portfolio](${profile.site}): the one-page portfolio this file describes
 - [GitHub](${profile.links.github}): code and open source work
 - [LinkedIn](${profile.links.linkedin}): experience and education
 - [X](${profile.links.twitter}): writing and updates, @${profile.handle}
@@ -39,6 +36,4 @@ ${list(profile.upcoming)}
 ${list(profile.campus)}
 `;
 
-export function GET() {
-  return new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
-}
+export const GET = () => new Response(body);
