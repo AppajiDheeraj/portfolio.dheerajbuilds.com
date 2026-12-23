@@ -6,11 +6,17 @@ Appaji Dheeraj's personal portfolio at dheerajbuilds.com. It is one screen with 
 
 ## Stack
 
-- Next.js App Router (`src/app`), React, TypeScript, plain CSS in `src/app/globals.css`. No CSS framework.
-- Identity and links live in `src/app/profile.ts`. Change them there, not in JSX.
-- Theme is `<html data-theme>`, set before paint by the inline script in `layout.tsx`. Components read it from the DOM; don't mirror it in React state.
-- Font: Geist via `next/font/google`, matching ample.studio. Swap through the `--font-sans` variable.
-- Run with `npm run dev`; check with `npm run typecheck` and `npm run build`.
+- Astro, static output, TypeScript, plain CSS in `src/styles`. No UI or CSS framework.
+- Identity and links live in `src/profile.ts`. Change them there, not in markup.
+- Theme is `<html data-theme>`, set before paint by the inline script in `src/Base.astro`. Read it from the DOM.
+- Fonts: Geist and Caveat through Astro's Fonts API in `astro.config.ts`. Caveat only ships the letters listed there. Swap Geist through the `--font-sans` variable.
+- The booking panel (`src/book.ts`) and Ask AI card (`src/ask.ts`) load on first hover, focus or click. Import their CSS with `?inline`, or Astro puts it in the page's HTML.
+- The home page's HTML, CSS and inline scripts must stay under 14 KB gzipped (the `weight` test).
+- Run with `npm run dev`; check with `npm run typecheck` and `npm test` (needs the recording below).
+
+## Parity checks
+
+`tests/parity.spec.ts` compares the site with a recording in `tests/baseline` (not in git) and mocks Cal.com, so nothing gets booked. `npm run baseline` records https://portfolio.dheerajbuilds.com, so record the Next.js version before this one replaces it. After an intended change, run `npx playwright test --update-snapshots=changed`.
 
 ## Design bar
 
@@ -35,7 +41,6 @@ Invoke these by name (`/skill` in Claude Code, `$skill` in Codex) at the matchin
 | --- | --- |
 | Any UI polish or interaction decision | `emil-design-eng` (the baseline; read it first) |
 | Not sure which design skill fits | `ask-emil` |
-| Writing or reviewing React/Next.js code | `vercel-react-best-practices` |
 | Adding one animation / several in sequence | `animate` / `choreograph` |
 | Before calling UI work done | `break-ui`, `mobile-native`, `fix-layout-shift`, `review-animations` |
 | Anything that opens and closes | `interrupt-ui` |
@@ -46,27 +51,8 @@ Invoke these by name (`/skill` in Claude Code, `$skill` in Codex) at the matchin
 Project servers are in `.mcp.json` (Claude Code) and `.codex/config.toml` (Codex). Keep the two in sync.
 
 - `chrome-devtools`: drive a real Chrome to screenshot, inspect, and check console and performance.
-- `next-devtools`: read live Next.js dev-server errors, routes, and docs.
 - `agentation`: receives annotations from the `<Agentation />` toolbar (dev only, bottom-right). When the user says they left feedback, read pending annotations first.
 
 ## Commits
 
 One short, imperative line, such as `Add work placeholder`.
-
-<!-- BEGIN:nextjs-agent-rules -->
-
-## This is NOT the Next.js you know
-
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->
-
-<!-- BEGIN:nextjs-agent-upgrade -->
-
-## Next.js upgrade reminders
-
-Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
-
-<!-- END:nextjs-agent-upgrade -->
