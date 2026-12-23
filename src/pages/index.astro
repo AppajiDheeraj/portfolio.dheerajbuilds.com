@@ -1,0 +1,237 @@
+---
+import { Image } from "astro:assets";
+import avatar from "../../public/profile-pic.webp";
+import Base from "../Base.astro";
+import LogoStack from "../LogoStack.astro";
+import { profile } from "../profile";
+import "../styles/home.css";
+
+const { links, name, handle, site } = profile;
+const [firstName, lastName] = name.split(" ");
+const title = `${name} | Product Designer and Builder`;
+const description = profile.seoDescription;
+const image = `${site}/portfolio-preview.jpg`;
+const imageAlt = "Illustration of Dheeraj with a red panda and the words “Make it with intention.”";
+const external = { target: "_blank", rel: "noopener noreferrer" };
+// The mascot's body, a superellipse (|x|^n + |y|^n = r^n): squarer than a circle, softer than a rounded rect.
+const bend = (v: number) => (Math.sign(v) * Math.abs(v) ** (2 / 3.6) * 15.2).toFixed(2);
+const body = Array.from({ length: 72 }, (_, i) => `${bend(Math.cos((i / 36) * Math.PI))} ${bend(Math.sin((i / 36) * Math.PI))}`).join("L");
+const org = ({ name, href }: { name: string; href: string }) => ({ "@type": "Organization", name, url: href });
+
+// ProfilePage + Person, so search engines and LLMs tie this site to the same identity
+// as the GitHub, LinkedIn and X profiles in sameAs.
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "ProfilePage",
+  url: site,
+  name: title,
+  mainEntity: {
+    "@type": "Person",
+    "@id": `${site}/#person`,
+    name,
+    alternateName: [handle, lastName],
+    url: site,
+    image: `${site}${profile.avatar}`,
+    description,
+    jobTitle: profile.role,
+    email: `mailto:${links.email}`,
+    alumniOf: { "@type": "CollegeOrUniversity", name: profile.school.name, alternateName: profile.school.alternateName, url: profile.school.href },
+    worksFor: profile.work.map(org),
+    memberOf: profile.campus.map(org),
+    sameAs: [links.github, links.linkedin, links.twitter, links.call],
+  },
+};
+---
+
+<Base title={title}>
+  <Fragment slot="head">
+    <link rel="canonical" href={site} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={site} />
+    <meta property="og:site_name" content={profile.siteName} />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1671" />
+    <meta property="og:image:height" content="941" />
+    <meta property="og:image:alt" content={imageAlt} />
+    <meta property="og:type" content="profile" />
+    <meta property="profile:first_name" content={firstName} />
+    <meta property="profile:last_name" content={lastName} />
+    <meta property="profile:username" content={handle} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content={`@${handle}`} />
+    <meta name="twitter:creator" content={`@${handle}`} />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={image} />
+    <meta name="twitter:image:alt" content={imageAlt} />
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, "\\u003c")} />
+  </Fragment>
+  <main class="shell">
+    <section class="intro" aria-label="About">
+      <header class="intro-top">
+        <div class="profile-identity">
+          <div class="avatar-anchor">
+            <div class="avatar">
+              {/* Sized for the intro, where the face crop draws it at about twice its size here. */}
+              <Image src={avatar} alt="" loading="eager" quality={90} widths={[256, 384, 640]} sizes="(max-width: 860px) 165px, 232px" />
+            </div>
+            {/* A margin note in pen: "Okay" is struck out and corrected to "Obsessed", pointing at the portrait. */}
+            <div class="hand-note" aria-hidden="true">
+              <span class="hand-note-line">
+                <span class="hand-note-fix">
+                  <span class="hand-note-struck">Okay</span>
+                  <span class="hand-note-correction">Obsessed</span>
+                </span>{" "}
+                with details
+              </span>
+              <svg class="hand-note-arrow" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path pathLength="1" d="M34 4c1 15-5 26-21 30" />
+                <path pathLength="1" d="m22 37-9-3 7.5-8" />
+              </svg>
+            </div>
+          </div>
+          <div class="identity">
+            <h1 class="name">
+              <a class="identity-link" href={links.linkedin} {...external}>
+                <span class="name-lead">{firstName}</span>{" "}
+                <span class="name-word">{lastName}</span>
+              </a>
+            </h1>
+            <p class="handle">
+              <a class="identity-link" href={links.twitter} {...external}>@{handle.toLowerCase()}</a>
+            </p>
+          </div>
+        </div>
+        {/* Moon in light mode, sun in dark. The swap is pure CSS keyed off <html data-theme>. */}
+        <button type="button" class="theme-toggle" onclick="setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark')" aria-label="Toggle color theme" title="Toggle color theme">
+          <span class="theme-toggle-ripple" aria-hidden="true"></span>
+          <span class="theme-icon" aria-hidden="true">
+            <svg viewBox="0 0 14 14" fill="none" aria-hidden="true" class="theme-icon-moon">
+              <path stroke="currentColor" stroke-width="0.875" stroke-linecap="round" stroke-linejoin="round" d="M12.5417 8.2124C11.8419 8.58602 11.0426 8.79789 10.1938 8.79789C7.43698 8.79789 5.20213 6.56302 5.20213 3.80616C5.20213 2.95742 5.41396 2.15815 5.78763 1.45833C3.30614 2.0399 1.45834 4.26716 1.45834 6.92597C1.45834 10.0274 3.97257 12.5417 7.07403 12.5417C9.73287 12.5417 11.9601 10.6939 12.5417 8.2124Z" />
+            </svg>
+            <svg viewBox="0 0 14 14" fill="none" aria-hidden="true" class="theme-icon-sun">
+              <path stroke="currentColor" stroke-width="0.875" stroke-linecap="round" stroke-linejoin="round" d="M9.91611 7C9.91611 8.61082 8.61026 9.91667 6.99944 9.91667C5.3886 9.91667 4.08276 8.61082 4.08276 7C4.08276 5.38917 5.3886 4.08333 6.99944 4.08333C8.61026 4.08333 9.91611 5.38917 9.91611 7Z" />
+              <path stroke="currentColor" stroke-width="0.875" stroke-linecap="round" stroke-linejoin="round" d="M7.07274 1.89583H6.99982M7.07245 12.1042H6.99953M12.1042 7.07292V7M1.89583 7.07292V7M10.6605 3.44224L10.609 3.39068M3.44196 10.6604L3.3904 10.6088M10.5576 10.6608L10.6091 10.6092M3.33917 3.44237L3.39072 3.39081M7.14566 1.89583C7.14566 1.97637 7.08038 2.04167 6.99982 2.04167C6.91927 2.04167 6.85399 1.97637 6.85399 1.89583C6.85399 1.81529 6.91927 1.75 6.99982 1.75C7.08038 1.75 7.14566 1.81529 7.14566 1.89583ZM7.14537 12.1042C7.14537 12.1847 7.08009 12.25 6.99953 12.25C6.91897 12.25 6.8537 12.1847 6.8537 12.1042C6.8537 12.0236 6.91897 11.9583 6.99953 11.9583C7.08009 11.9583 7.14537 12.0236 7.14537 12.1042ZM12.1042 7.14583C12.0236 7.14583 11.9583 7.08056 11.9583 7C11.9583 6.91944 12.0236 6.85417 12.1042 6.85417C12.1847 6.85417 12.25 6.91944 12.25 7C12.25 7.08056 12.1847 7.14583 12.1042 7.14583ZM1.89583 7.14583C1.81529 7.14583 1.75 7.08056 1.75 7C1.75 6.91944 1.81529 6.85417 1.89583 6.85417C1.97637 6.85417 2.04167 6.91944 2.04167 7C2.04167 7.08056 1.97637 7.14583 1.89583 7.14583ZM10.7121 3.4938C10.6552 3.55075 10.5628 3.55075 10.5058 3.4938C10.4489 3.43685 10.4489 3.34451 10.5058 3.28756C10.5628 3.23061 10.6552 3.23061 10.7121 3.28756C10.769 3.34451 10.769 3.43685 10.7121 3.4938ZM3.49353 10.712C3.43657 10.7689 3.34423 10.7689 3.28728 10.712C3.23033 10.655 3.23033 10.5627 3.28728 10.5058C3.34423 10.4488 3.43657 10.4488 3.49353 10.5058C3.55048 10.5627 3.55048 10.655 3.49353 10.712ZM10.506 10.7123C10.449 10.6553 10.449 10.563 10.506 10.5061C10.5629 10.4491 10.6553 10.4491 10.7122 10.5061C10.7691 10.563 10.7691 10.6553 10.7122 10.7123C10.6553 10.7693 10.5629 10.7693 10.506 10.7123ZM3.28761 3.49393C3.23066 3.43698 3.23066 3.34464 3.28761 3.28769C3.34456 3.23074 3.43689 3.23074 3.49385 3.28769C3.5508 3.34464 3.5508 3.43698 3.49385 3.49393C3.43689 3.55088 3.34456 3.55088 3.28761 3.49393Z" />
+            </svg>
+          </span>
+        </button>
+      </header>
+
+      <div class="actions">
+        <a class="button button-secondary" href={links.chat} {...external}>
+          <span class="button-content">
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="button-icon">
+              <path fill="currentColor" d="M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z" />
+            </svg>
+            <span>Let’s chat</span>
+          </span>
+        </a>
+        <div class="book">
+          <button type="button" class="button button-primary" aria-expanded="false" aria-haspopup="dialog">
+            <span class="button-content">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="button-icon button-icon-video">
+                <path d="M9.168 9.073c-.569-.393-.577-1.231-.015-1.635l4.597-3.301c.662-.475 1.583-.003 1.583.811v6.48c0 .806-.905 1.28-1.568.821z" fill="url(#meet-a)" />
+                <path d="M.667 5.917A3.667 3.667 0 0 1 4.333 2.25h5.334c.92 0 1.666.746 1.666 1.667v8.166c0 .92-.746 1.667-1.666 1.667H2.333c-.92 0-1.666-.746-1.666-1.667z" fill="url(#meet-b)" />
+                <mask id="meet-m" maskUnits="userSpaceOnUse" x="0" y="2" width="12" height="12" style="mask-type:luminance">
+                  <path d="M.667 5.917A3.667 3.667 0 0 1 4.333 2.25h5.334c.92 0 1.666.746 1.666 1.667v8.166c0 .92-.746 1.667-1.666 1.667H2.333c-.92 0-1.666-.746-1.666-1.667z" fill="#fff" />
+                </mask>
+                <g mask="url(#meet-m)">
+                  <path d="M6.159 8.267 15.326 3v10.333z" fill="url(#meet-c)" filter="url(#meet-f)" />
+                </g>
+                <circle cx="3.167" cy="11.25" r="1.167" fill="#fff" />
+                <defs>
+                  <filter id="meet-f" x="3.826" y=".667" width="13.833" height="15" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+                    <feGaussianBlur stdDeviation="1.167" />
+                  </filter>
+                  <linearGradient id="meet-a" x1="10.733" y1="8.703" x2="18.933" y2="8.703" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#F6A100" />
+                    <stop offset="1" stop-color="#FFBE00" />
+                  </linearGradient>
+                  <radialGradient id="meet-b" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(-13.3104 0 0 -11.321 13.36 8)">
+                    <stop offset=".15" stop-color="#FFE921" />
+                    <stop offset="1" stop-color="#FEC700" />
+                  </radialGradient>
+                  <linearGradient id="meet-c" x1="11.352" y1="7.61" x2="6.542" y2="7.599" gradientUnits="userSpaceOnUse">
+                    <stop offset=".15" stop-color="#FFB5E8" />
+                    <stop offset="1" stop-color="#FFDBF5" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+              </svg>
+              <span>Book a call</span>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div class="bio">
+        <p>
+          I’m an independent product &amp; brand designer, and I work across web design, web
+          development and AI engineering. I pay close attention to what happens between a
+          click and its result. I’ve shipped work at <LogoStack items={profile.work} />, I’m an upcoming
+          intern at <LogoStack items={profile.upcoming} />, and I build with student clubs
+          like <LogoStack items={profile.campus} /> at NITK.
+        </p>
+        <p>
+          My favorite part is getting a rough idea into someone’s hands and seeing where they
+          get stuck.
+        </p>
+        <p>
+          See my code on{" "}
+          <span class="nowrap">
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="inline-icon">
+              <path fill="currentColor" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.1.39-1.99 1.03-2.69-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.56 9.56 0 0 1 5 0c1.91-1.3 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.6 1.03 2.69 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85V21c0 .27.18.58.69.48A10 10 0 0 0 12 2z" />
+            </svg>
+            <a class="link" href={links.github} {...external}>GitHub</a>
+          </span>
+          , email me at{" "}
+          <span class="nowrap">
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="inline-icon">
+              <path fill="currentColor" d="M4 4h16a2 2 0 0 1 2 2v.4l-10 6.25L2 6.4V6a2 2 0 0 1 2-2zm-2 4.75 10 6.25 10-6.25V18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z" />
+            </svg>
+            <a class="link" href={`mailto:${links.email}`}>{links.email}</a>
+          </span>
+          , or read my{" "}
+          <span class="nowrap">
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="inline-icon">
+              <path fill="currentColor" d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM8 12v1.6h8V12zM8 16v1.6h8V16z" />
+            </svg>
+            <a class="link" href={links.resume} {...external}>résumé</a>
+          </span>
+          .
+        </p>
+      </div>
+
+      <hr class="divider" />
+    </section>
+
+    <section class="showcase" aria-label="Work">
+      <div class="placeholder">
+        <span class="placeholder-label">Work coming soon</span>
+      </div>
+    </section>
+
+    <div class="ask" style={{ "--mascot": "32px", "--notch": "31.1127px" }}>
+      <button type="button" class="ask-trigger" aria-expanded="false" aria-haspopup="dialog" aria-label="Ask an AI about me">
+        <span class="ask-label-clip" aria-hidden="true">
+          <span class="ask-label">Ask AI</span>
+        </span>
+        <svg class="ask-mascot" viewBox="-16 -16 32 32" width="32" height="32" aria-hidden="true">
+          <g class="ask-mascot-squish">
+            <g><path class="ask-mascot-body" d={`M${body}Z`} /></g>
+            <rect class="ask-mascot-eye" x="-8" y="-4.5" width="3.4" height="7" rx="1.7" />
+            <rect class="ask-mascot-eye" x="4.6" y="-4.5" width="3.4" height="7" rx="1.7" />
+            <path class="ask-mascot-smile" style="opacity:0" />
+            <path class="ask-mascot-smile" style="opacity:0" />
+          </g>
+        </svg>
+      </button>
+    </div>
+  </main>
+</Base>
+
+<script>
+  import "../mascot";
+</script>
