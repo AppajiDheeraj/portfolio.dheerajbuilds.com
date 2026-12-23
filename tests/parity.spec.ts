@@ -42,7 +42,10 @@ async function open(page: Page, path = "/", { intro = false, cal = {} as Cal } =
   await page.clock.install({ time: NOW.getTime() - 60_000 });
   await page.clock.pauseAt(NOW);
   if (!intro) await page.addInitScript(() => localStorage.setItem("splash", "1"));
+  const broken: string[] = [];
+  page.on("response", (response) => { if (response.status() >= 500 && !response.url().includes("cal.com")) broken.push(response.url()); });
   await page.goto(path, { waitUntil: "networkidle" });
+  expect(broken).toEqual([]);
   await page.evaluate(async () => {
     await document.fonts.ready;
     // Chrome can keep the fallback font's line breaks in text-wrap: pretty paragraphs.
@@ -99,13 +102,24 @@ const motion = async (target: Locator) => {
 const looks = (page: Page, selector: string) =>
   page.locator(selector).evaluateAll(async (els) => {
     await Promise.allSettled(els.flatMap((el) => el.getAnimations({ subtree: true })).map((a) => a.finished));
-    const keys = ["color", "backgroundColor", "backgroundImage", "borderColor", "boxShadow", "opacity", "filter", "transform", "translate", "scale", "rotate", "fill", "textDecorationColor", "cursor"] as const;
-    const all = els.flatMap((el) => [el, ...el.querySelectorAll("*")]).map((el) => {
-      const style = getComputedStyle(el);
-      return `${el.getAttribute("class") ?? el.tagName}: ${keys.map((key) => style[key]).join(" | ").replace(/url\([^)]*\)/g, "url()")}`;
-    });
+    const keys = ["color", "backgroundColor", "backgroundImage", "borderColor", "boxShadow", "opacity", "filter", "transform", "translate", "scale", "rotate", "fill", "textDecorationColor", "cursor", "transition", "animation"] as const;
+    const all = els.flatMap((el) => [el, ...el.querySelectorAll("*")]).flatMap((el) => ["", "::before", "::after"].flatMap((pseudo) => {
+      const style = getComputedStyle(el, pseudo);
+      if (pseudo && style.content === "none") return [];
+      return `${el.getAttribute("class") ?? el.tagName}${pseudo}: ${pseudo && `${style.width} ${style.height} `}${keys.map((key) => style[key]).join(" | ").replace(/url\([^)]*\)/g, "url()")}`;
+    }));
     return [...new Set(all)];
   });
+
+const states = async (page: Page, selector: string) => {
+  await page.locator(selector).first().hover();
+  const hover = await looks(page, `:is(${selector}):hover`);
+  await page.mouse.down();
+  const press = await looks(page, `:is(${selector}):hover`);
+  await page.mouse.move(700, 450);
+  await page.mouse.up();
+  return { hover, press };
+};
 
 const trigger = (page: Page) => page.locator(".book > button");
 const panel = (page: Page) => page.locator(".book-panel");
@@ -185,17 +199,8 @@ for (const [name, path, width] of [["home", "/", 320], ["home", "/", 768], ["hom
 test("hover and press", async ({ page }) => {
   test.skip(mobile(), "mouse only");
   await open(page);
-  const seen: Record<string, string[]> = {};
-  const states = async (selector: string) => {
-    const target = page.locator(selector).first();
-    await target.hover();
-    seen[`${selector} hover`] = await looks(page, `:is(${selector}):hover`);
-    await page.mouse.down();
-    seen[`${selector} press`] = await looks(page, `:is(${selector}):hover`);
-    await page.mouse.move(700, 450);
-    await page.mouse.up();
-  };
-  for (const selector of [".logo-stack:last-of-type", ".button-secondary", ".button-primary", ".theme-toggle", ".link", ".identity-link", ".ask-trigger"]) await states(selector);
+  const seen: Record<string, unknown> = {};
+  for (const selector of [".logo-stack:last-of-type", ".button-secondary", ".button-primary", ".theme-toggle", ".link", ".identity-link", ".ask-trigger"]) seen[selector] = await states(page, selector);
   await page.locator(".logo-stack").last().locator(".logo-tile").nth(1).hover();
   await shot(page, "logos");
 
@@ -207,20 +212,21 @@ test("hover and press", async ({ page }) => {
   };
   for (const selector of [".book-icon-btn:enabled", ".book-icon-btn:disabled", ".book-day[data-open]", ".book-day:not([data-open])"]) {
     await reopen(".book");
-    if (selector.endsWith(":disabled")) seen[selector] = await looks(page, selector);
-    else await states(selector);
+    seen[selector] = selector.endsWith(":disabled") ? await looks(page, selector) : await states(page, selector);
   }
   await reopen(".book");
   await press(page.locator('[data-day="2027-01-25"]'));
-  for (const selector of [".book-slot"]) {
-    await reopen(".book");
-    await states(selector);
-  }
+  await reopen(".book");
+  seen.slot = await states(page, ".book-slot");
+  await reopen(".book");
+  await press(page.locator(".book-slot").first());
+  await reopen(".book");
+  seen.submit = await states(page, ".book-submit");
   await page.keyboard.press("Escape");
   for (const selector of [".ask-link", ".ask-copy"]) {
     await page.mouse.move(700, 450);
     await reopen(".ask");
-    await states(selector);
+    seen[selector] = await states(page, selector);
   }
   json(seen, "looks");
 });
@@ -276,7 +282,7 @@ for (const type of ["pointerdown", "keydown", "wheel", "touchmove"]) {
     await open(page, "/", { intro: true });
     await expect(page.locator("html")).toHaveAttribute("data-splash", "on");
     await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBeGreaterThan(7);
-    await page.evaluate((type) => dispatchEvent(new Event(type)), type);
+    await page.evaluate((type) => document.body.dispatchEvent(new Event(type, { bubbles: true })), type);
     await expect(page.locator("html")).not.toHaveAttribute("data-splash");
   });
 }
@@ -344,6 +350,7 @@ test("booking failures", async ({ page }) => {
   await expect(page.locator(".book-foot")).toContainText("load times");
   await shot(page, "load-error");
   await read(".book-foot");
+  if (!mobile()) json(await states(page, ".book-text-btn"), "retry-looks");
   cal.slotsStatus = 200;
   await press(page.getByText("Retry"));
   await settle(page);
@@ -420,15 +427,14 @@ test("booking opens on the first month with times", async ({ page }) => {
 
 test("booking motion", async ({ page }) => {
   await open(page);
-  await trigger(page).hover();
   await trigger(page).focus();
   await settle(page);
   const log: Record<string, string[]> = { open: await motion(trigger(page)) };
   await settle(page);
-    log.month = await motion(page.getByLabel("Next month"));
-    log.back = await motion(page.getByLabel("Previous month"));
-    log.day = await motion(page.locator('[data-day="2027-01-21"]'));
-    log.close = await motion(page.locator(".book-panel").getByLabel("Close"));
+  log.month = await motion(page.getByLabel("Next month"));
+  log.back = await motion(page.getByLabel("Previous month"));
+  log.day = await motion(page.locator('[data-day="2027-01-21"]'));
+  log.close = await motion(page.locator(".book-panel").getByLabel("Close"));
   json(log, "log");
 });
 
@@ -522,7 +528,7 @@ test("ask ai motion", async ({ page }) => {
   await askButton(page).dispatchEvent("pointerenter");
   await settle(page);
   const log: Record<string, string[]> = { open: await motion(askButton(page)) };
-    log.close = await motion(askButton(page));
+  log.close = await motion(askButton(page));
   json(log, "log");
 });
 
