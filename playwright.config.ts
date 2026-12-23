@@ -22,5 +22,5 @@ export default defineConfig({
     { name: "mobile-light", use: { ...mobile, colorScheme: "light" } },
     { name: "mobile-dark", use: { ...mobile, colorScheme: "dark" } },
   ],
-  webServer: { command: live ? "node tests/live.mjs" : "npm run build && npm run preview -- --port 4323", url, reuseExistingServer: false },
+  webServer: { command: live ? "node tests/live.mjs" : "astro build && exec astro preview --port 4323 --ignore-lock", url: `${url}/robots.txt`, reuseExistingServer: false },
 });

@@ -1,0 +1,200 @@
+.lost {
+  position: relative;
+  display: grid;
+  overflow: clip;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  height: 100dvh;
+  padding: var(--panel-padding) var(--panel-padding) 0;
+}
+
+.lost-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.lost-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 8px;
+  color: var(--heading);
+  text-decoration: none;
+  transition: transform 160ms var(--ease-out);
+}
+
+.lost-brand:active {
+  transform: scale(0.97);
+}
+
+.lost-avatar {
+  display: block;
+  flex: none;
+}
+
+.lost-wordmark {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.lost-copy {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: clamp(24px, 6dvh, 64px) 0 clamp(20px, 4dvh, 40px);
+  text-align: center;
+}
+
+.lost-title {
+  color: var(--heading);
+  font-size: clamp(1.75rem, 3.4vw, 2.5rem);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.lost-sub {
+  max-width: 40ch;
+  font-size: 0.875rem;
+  line-height: 1.65;
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
+}
+
+/* The stage takes whatever height is left. The art box is sized from it, and the
+   number inside scales with the art (container units), so the overlap never drifts. */
+.lost-scene {
+  position: relative;
+  min-height: 0;
+  margin: 0;
+}
+
+.lost-art {
+  position: absolute;
+  z-index: 1;
+  bottom: 0;
+  left: 50%;
+  /* Sink the van's grass patch into the meadow so the wheels sit on the ground line. */
+  translate: -50% 3.5%;
+  height: 72%;
+  max-width: 100%;
+  aspect-ratio: 1510 / 1006;
+  container-type: size;
+}
+
+/* Edge-to-edge grass, scaled to roughly match the grass drawn under the van. */
+.lost-ground {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: clamp(56px, 12dvh, 116px);
+  background: url("/404/grass.webp") center bottom / auto 100% repeat-x;
+  pointer-events: none;
+}
+
+/* Soft light behind the figures; transparent in light mode. */
+.lost-art::before {
+  content: "";
+  position: absolute;
+  inset: -10% 5% 20%;
+  background: radial-gradient(closest-side, var(--scene-glow), transparent);
+  pointer-events: none;
+}
+
+.lost-numeral {
+  position: absolute;
+  bottom: 68%;
+  left: 50%;
+  translate: -50% 0;
+  color: var(--numeral);
+  font-size: 92cqh;
+  font-weight: 500;
+  line-height: 0.74;
+  letter-spacing: -0.06em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  user-select: none;
+  mask-image: linear-gradient(to bottom, black 10%, transparent 92%);
+}
+
+/* Fade the sides of the van's own grass so it melts into the tiled meadow
+   instead of standing up as a mound. The van body above stays untouched. */
+.lost-art img {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  mask-image: linear-gradient(black, black),
+    linear-gradient(to right, transparent 2%, black 16%, black 86%, transparent 98%);
+  mask-size: 100% 76%, 100% 100%;
+  mask-position: top, bottom;
+  mask-repeat: no-repeat;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lost-copy > * {
+    animation: lost-rise 500ms var(--ease-out) both;
+  }
+
+  .lost-copy > :nth-child(2) {
+    animation-delay: 60ms;
+  }
+
+  .lost-numeral {
+    animation: lost-rise 700ms var(--ease-out) 100ms both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lost-numeral {
+    animation: lost-fade 300ms ease both;
+  }
+}
+
+@keyframes lost-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes lost-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 860px) {
+  .lost {
+    --gutter: 20px;
+    grid-template-rows: auto auto auto;
+    align-content: space-between;
+    height: auto;
+    min-height: 100svh;
+    padding: calc(20px + env(safe-area-inset-top, 0px)) calc(var(--gutter) + env(safe-area-inset-right, 0px)) 0
+      calc(var(--gutter) + env(safe-area-inset-left, 0px));
+  }
+
+  .lost-copy {
+    padding: 48px 0 32px;
+  }
+
+  .lost-sub {
+    font-size: 0.9375rem;
+  }
+
+  /* No leftover row to fill here: give the stage the art's shape plus headroom for the number. */
+  .lost-scene {
+    aspect-ratio: 1510 / 1400;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lost-brand:active {
+    transform: none;
+  }
+}
