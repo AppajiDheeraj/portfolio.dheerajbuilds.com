@@ -28,7 +28,6 @@ const { GOOGLE_SITE_VERIFICATION, BING_SITE_VERIFICATION, WEBMCP_ORIGIN_TRIAL_TO
     {GOOGLE_SITE_VERIFICATION && <meta name="google-site-verification" content={GOOGLE_SITE_VERIFICATION} />}
     {BING_SITE_VERIFICATION && <meta name="msvalidate.01" content={BING_SITE_VERIFICATION} />}
     {WEBMCP_ORIGIN_TRIAL_TOKEN && <meta http-equiv="origin-trial" content={WEBMCP_ORIGIN_TRIAL_TOKEN} />}
-    <slot name="head" />
     <script is:inline>
       // Before first paint, so a saved or system dark theme never flashes light.
       var root = document.documentElement, store = {};
@@ -43,6 +42,7 @@ const { GOOGLE_SITE_VERIFICATION, BING_SITE_VERIFICATION, WEBMCP_ORIGIN_TRIAL_TO
       }
       paint(/^(light|dark)$/.test(store.theme) ? store.theme : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     </script>
+    <slot name="head" />
   </head>
   <body>
     <slot />
