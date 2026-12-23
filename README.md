@@ -5,8 +5,7 @@
 **Product & brand designer** working across web design, web development and AI engineering.
 
 [![Website](https://img.shields.io/badge/portfolio.dheerajbuilds.com-000?style=flat-square&logo=googlechrome&logoColor=white)](https://portfolio.dheerajbuilds.com)
-[![Next.js](https://img.shields.io/badge/Next.js_16-000?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org)
-[![React](https://img.shields.io/badge/React_19-149eca?style=flat-square&logo=react&logoColor=white)](https://react.dev)
+[![Astro](https://img.shields.io/badge/Astro_7-BC52EE?style=flat-square&logo=astro&logoColor=white)](https://astro.build)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Vercel](https://img.shields.io/badge/Vercel-000?style=flat-square&logo=vercel&logoColor=white)](https://vercel.com)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square)](LICENSE)
@@ -31,37 +30,42 @@ My personal portfolio: one screen with no scrolling on desktop. Who I am and how
 
 ```sh
 npm install
-npm run dev        # http://localhost:3000
+npm run dev        # http://localhost:4321
 npm run typecheck  # run before shipping
 npm run build
 ```
 
-Change your name and links in [`src/app/profile.ts`](src/app/profile.ts). Guidance for contributors and coding agents is in [AGENTS.md](AGENTS.md).
+Change your name and links in [`src/profile.ts`](src/profile.ts). Guidance for contributors and coding agents is in [AGENTS.md](AGENTS.md).
 
 ## Environment
 
+All optional; see [`.env.example`](.env.example).
+
 | Variable | Purpose |
 | --- | --- |
-| `NEXT_PUBLIC_SITE_URL` | Sets the base URL for the canonical link, social preview, sitemap, robots, `llms.txt` and JSON-LD. Defaults to `https://portfolio.dheerajbuilds.com`; production builds read it from `.env.production`. |
+| `GOOGLE_SITE_VERIFICATION` | Google Search Console tag |
+| `BING_SITE_VERIFICATION` | Bing Webmaster Tools tag |
+| `WEBMCP_ORIGIN_TRIAL_TOKEN` | Chrome origin trial token for the WebMCP tools |
 
-When the custom domain is reachable over HTTPS, change this value (or override it in Vercel's Production environment) and redeploy.
+The site's address is `site` in [`src/profile.ts`](src/profile.ts). [`public/robots.txt`](public/robots.txt) and `askAiPrompt` name it too.
 
 ## Project structure
 
 ```
-src/app/
-├── page.tsx        # the one-screen layout
+src/
+├── pages/          # home, 404, sitemap and llms.txt
+├── Base.astro      # head tags and the theme script
 ├── profile.ts      # name, links, bio, booking and SEO copy
-├── book-call.tsx   # Cal.com booking panel
-├── ask-ai.tsx      # Ask AI card and mascot
-├── not-found.tsx   # custom 404
-├── icon.svg        # tab icon, switches to white in dark mode
-└── globals.css     # every style and color token
+├── Splash.astro    # first-visit intro
+├── book.ts         # Cal.com booking panel, loaded on use
+├── ask.ts          # Ask AI card, loaded on use
+├── mascot.ts       # the Ask AI mascot
+└── styles/         # every style and color token
 ```
 
 ## Roadmap
 
-- [ ] **Preloader**: a short intro shown on your first visit in each browser tab.
+- [x] **Preloader**: a short intro shown on your first visit.
 - [ ] **Work**: case studies for the right-hand column.
 - [ ] **Interactive red panda mascot**: animations that react to your cursor, clicks and idle time.
 
