@@ -3,6 +3,7 @@ import { Image } from "astro:assets";
 import avatar from "../../public/profile-pic.webp";
 import Base from "../Base.astro";
 import LogoStack from "../LogoStack.astro";
+import Splash from "../Splash.astro";
 import { profile } from "../profile";
 import "../styles/home.css";
 
@@ -68,8 +69,13 @@ const jsonLd = {
     <meta name="twitter:image" content={image} />
     <meta name="twitter:image:alt" content={imageAlt} />
     <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, "\\u003c")} />
+    <script is:inline>
+      // The intro plays once per visitor, never with reduced motion. Set before paint, so the page never flashes ahead of it.
+      try { if (!localStorage.splash && !matchMedia("(prefers-reduced-motion: reduce)").matches) root.dataset.splash = ""; } catch {}
+    </script>
   </Fragment>
   <main class="shell">
+    <Splash />
     <section class="intro" aria-label="About">
       <header class="intro-top">
         <div class="profile-identity">

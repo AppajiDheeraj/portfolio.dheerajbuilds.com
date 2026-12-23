@@ -1,0 +1,107 @@
+/* First-visit intro (Splash.astro). Everything here applies only while <html data-splash> is set,
+   which the <head> script does before first paint and the intro removes when it ends. */
+.splash {
+  display: none;
+}
+
+.name-lead,
+.name-word {
+  position: relative;
+  display: inline-block;
+}
+
+:root[data-splash] .splash {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: block;
+  background: var(--page);
+  color: var(--heading);
+  font-size: min(52px, 9.5vw); /* the portrait beside it is 3 times this (Splash.astro) */
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+}
+
+/* A designer's canvas: dots gather around the line and dissolve before the edges, so there is no
+   visible border and the portrait lands in a clean corner. The first mask clears a pocket for the
+   line (in em, so it scales with it); the second is the falloff, eased so it never shows a ring. */
+.splash-dots {
+  --pocket: radial-gradient(ellipse 7.5em 3.8em at center, transparent 58%, #000);
+  --falloff: radial-gradient(
+    ellipse 62% 66% at center,
+    #000 25%,
+    rgb(0 0 0 / 0.72) 45%,
+    rgb(0 0 0 / 0.32) 68%,
+    rgb(0 0 0 / 0.08) 87%,
+    transparent
+  );
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(var(--splash-dot) 0.65px, transparent 0.95px) center / 18px 18px;
+  -webkit-mask-image: var(--pocket), var(--falloff);
+  -webkit-mask-composite: source-in;
+  mask-image: var(--pocket), var(--falloff);
+  mask-composite: intersect;
+}
+
+.splash-im {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+}
+
+/* The identity sits above the cover: the portrait and "Dheeraj" fly in from the middle of it,
+   and the rest fades in around them as the cover fades out. */
+:root[data-splash] .avatar,
+:root[data-splash] .name-lead,
+:root[data-splash] .name-word,
+:root[data-splash] .handle {
+  position: relative;
+  z-index: 1001;
+  opacity: 0;
+}
+
+/* If their paths ever cross, the name passes behind the portrait, not over it. */
+:root[data-splash] .avatar {
+  z-index: 1002;
+}
+
+/* The panel would otherwise clip the portrait on its way in. */
+:root[data-splash] .intro {
+  overflow: visible;
+}
+
+/* Hold the pen note until the portrait lands; its animations start when this lifts. */
+:root[data-splash] .hand-note {
+  visibility: hidden;
+}
+
+:root[data-splash] .hand-note :is(*, *::after) {
+  animation: none;
+}
+
+/* If the intro script never runs, uncover the page anyway. Once it runs it sets data-splash="on". */
+:root[data-splash=""] .splash {
+  animation: splash-failsafe 1ms linear 6s forwards;
+}
+
+:root[data-splash=""] :is(.avatar, .name-lead, .name-word, .handle) {
+  animation: splash-failsafe-show 1ms linear 6s forwards;
+}
+
+@keyframes splash-failsafe {
+  to {
+    visibility: hidden;
+  }
+}
+
+@keyframes splash-failsafe-show {
+  to {
+    opacity: 1;
+  }
+}
