@@ -48,3 +48,11 @@ const { GOOGLE_SITE_VERIFICATION, BING_SITE_VERIFICATION, WEBMCP_ORIGIN_TRIAL_TO
     <slot />
   </body>
 </html>
+
+<script>
+  import type { ModelContext } from "./webmcp";
+
+  type Host = { modelContext?: ModelContext };
+  const modelContext = (document as Host).modelContext ?? (navigator as Host).modelContext;
+  if (modelContext) import("./webmcp").then((m) => m.register(modelContext));
+</script>
