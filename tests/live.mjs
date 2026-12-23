@@ -6,6 +6,7 @@ const cache = new Map();
 const download = async (path, tries = 5) => {
   try {
     const response = await fetch(`https://portfolio.dheerajbuilds.com${path}`, { headers: { accept: "image/webp,*/*" }, signal: AbortSignal.timeout(8000) });
+    if (response.status === 429 || response.status >= 500) throw new Error(`${response.status} for ${path}`);
     return { status: response.status, type: response.headers.get("content-type") ?? "", body: Buffer.from(await response.arrayBuffer()) };
   } catch (error) {
     if (!tries) throw error;

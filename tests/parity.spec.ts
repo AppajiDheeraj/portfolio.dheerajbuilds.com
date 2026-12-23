@@ -15,10 +15,11 @@ const SLOTS: Record<string, { start: string }[]> = {
 };
 
 type Cal = { slots?: unknown; slotsStatus?: number; bookingStatus?: number; booking?: unknown; hold?: Promise<void> };
+type Calls = { method: string; url: string; query: object; version: string; body: unknown }[];
 
 // Nothing here may reach Cal.com: a stray request would book a real meeting.
 async function mockCal(page: Page, cal: Cal = {}) {
-  const calls: unknown[] = [];
+  const calls: Calls = [];
   await page.route(/cal\.com/, async (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" } });
@@ -62,25 +63,48 @@ const focused = (page: Page) =>
   page.evaluate(() => {
     const el = document.activeElement as HTMLElement;
     if (el === document.body) return "BODY";
-    const { outline, outlineStyle } = getComputedStyle(el);
+    const { outline, outlineStyle } = getComputedStyle(el.querySelector(".logo-frame") ?? el);
     return `${el.tagName} ${el.getAttribute("aria-label") ?? el.innerText.trim().replace(/\s+/g, " ")}${outlineStyle === "none" ? "" : ` | ${outline}`}`;
   });
 
-// Every panel transition that starts within 90ms of clicking. The page's clock is fake, the timeline's isn't.
-const motion = (target: Locator) =>
-  target.evaluate(async (el: HTMLElement) => {
-    el.click();
+// What each running animation moves, from where to where, and how.
+const animations = (page: Page, within: string) =>
+  page.evaluate(async (within) => {
     const seen = new Set<string>();
     const start = Number(document.timeline.currentTime);
+    // Collect for 90ms. The page's clock is fake, the timeline's isn't.
     while (Number(document.timeline.currentTime) - start < 90) {
       await new Promise<void>((done) => { const c = new MessageChannel(); c.port1.onmessage = () => done(); c.port2.postMessage(0); });
       for (const a of document.getAnimations()) {
-        const { target: node, pseudoElement } = a.effect as KeyframeEffect;
-        const { duration, delay, easing } = a.effect!.getTiming();
-        if (node!.closest(".book, .ask")) seen.add([node!.getAttribute("class"), pseudoElement, (a as CSSTransition).transitionProperty ?? (a as CSSAnimation).animationName, duration, delay, easing].join(" "));
+        const effect = a.effect as KeyframeEffect;
+        if (!effect.target!.closest(within)) continue;
+        const { duration, delay, easing } = effect.getTiming();
+        const name = (a as CSSTransition).transitionProperty ?? (a as CSSAnimation).animationName;
+        // Height is measured and colors may already be fading, so their start values depend on timing.
+        const frames = /^(height|color|background-color)$/.test(name) ? "" : effect.getKeyframes().map(({ computedOffset, composite, offset, easing, ...frame }) => JSON.stringify(frame)).join(" > ");
+        seen.add([effect.target!.getAttribute("class") ?? effect.target!.tagName, effect.pseudoElement, name, duration, delay, easing, frames].join(" "));
       }
     }
     return [...seen].sort();
+  }, within);
+const still = (page: Page) =>
+  page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => (a.effect as KeyframeEffect).target!.closest(".book, .ask")).map((a) => a.finished)));
+const motion = async (target: Locator) => {
+  await still(target.page());
+  await target.evaluate((el: HTMLElement) => el.click());
+  return animations(target.page(), ".book, .ask");
+};
+
+// Screenshots forgive small color differences, so colors are also compared as text.
+const looks = (page: Page, selector: string) =>
+  page.locator(selector).evaluateAll(async (els) => {
+    await Promise.allSettled(els.flatMap((el) => el.getAnimations({ subtree: true })).map((a) => a.finished));
+    const keys = ["color", "backgroundColor", "backgroundImage", "borderColor", "boxShadow", "opacity", "filter", "transform", "translate", "scale", "rotate", "fill", "textDecorationColor", "cursor"] as const;
+    const all = els.flatMap((el) => [el, ...el.querySelectorAll("*")]).map((el) => {
+      const style = getComputedStyle(el);
+      return `${el.getAttribute("class") ?? el.tagName}: ${keys.map((key) => style[key]).join(" | ").replace(/url\([^)]*\)/g, "url()")}`;
+    });
+    return [...new Set(all)];
   });
 
 const trigger = (page: Page) => page.locator(".book > button");
@@ -91,7 +115,7 @@ const openBook = async (page: Page) => {
 };
 // Clicks once the panel is still; Playwright scrolls the page around when its target is moving.
 const press = async (locator: Locator) => {
-  await locator.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => (a.effect as KeyframeEffect).target!.closest(".book, .ask")).map((a) => a.finished)));
+  await still(locator.page());
   await (mobile() ? locator.tap() : locator.click());
 };
 
@@ -130,25 +154,29 @@ test.describe("seo", () => {
 
 test("404 page", async ({ page }) => {
   await open(page, "/missing");
+  json(await animations(page, "body"), "animations");
+  json(await looks(page, "body, main"), "looks");
   await shot(page, "page");
-  expect(await page.locator("body").ariaSnapshot()).toMatchSnapshot("aria.txt");
+  expect(await page.locator("main").ariaSnapshot()).toMatchSnapshot("aria.txt");
   await press(page.getByText("Back to Home"));
-  await expect(page.locator(".shell")).toBeVisible();
+  await expect(page).toHaveURL("/");
 });
 
 test("home page", async ({ page }) => {
   await open(page);
+  json(await animations(page, ".intro"), "animations");
+  json(await looks(page, "html, .shell"), "looks");
   await settle(page);
   await expect(page).toHaveScreenshot("page.png", { fullPage: true });
   expect(await page.locator("main").ariaSnapshot()).toMatchSnapshot("aria.txt");
   json(await page.locator("main a").evaluateAll((els) => els.filter((el) => !el.closest(".ask")).map((el) => ["href", "target", "rel"].map((a) => el.getAttribute(a)))), "links");
 });
 
-for (const width of [320, 768, 860, 861, 1920]) {
-  test(`home at ${width}`, async ({ page }) => {
+for (const [name, path, width] of [["home", "/", 320], ["home", "/", 768], ["home", "/", 860], ["home", "/", 861], ["home", "/", 1920], ["404", "/missing", 768]] as const) {
+  test(`${name} at ${width}`, async ({ page }) => {
     test.skip(test.info().project.name !== "desktop-light", "one project covers every width");
     await page.setViewportSize({ width, height: 800 });
-    await open(page);
+    await open(page, path);
     await settle(page);
     await expect(page).toHaveScreenshot("page.png", { fullPage: true });
   });
@@ -157,14 +185,44 @@ for (const width of [320, 768, 860, 861, 1920]) {
 test("hover and press", async ({ page }) => {
   test.skip(mobile(), "mouse only");
   await open(page);
-  for (const [name, selector] of [["logos", ".logo-stack:last-of-type .logo-tile:nth-child(2)"], ["chat", ".button-secondary"], ["theme", ".theme-toggle"], ["link", ".link"]]) {
-    await page.locator(selector).first().hover();
-    await shot(page, `${name}-hover`);
+  const seen: Record<string, string[]> = {};
+  const states = async (selector: string) => {
+    const target = page.locator(selector).first();
+    await target.hover();
+    seen[`${selector} hover`] = await looks(page, `:is(${selector}):hover`);
     await page.mouse.down();
-    await shot(page, `${name}-press`);
-    await page.mouse.move(700, 860);
+    seen[`${selector} press`] = await looks(page, `:is(${selector}):hover`);
+    await page.mouse.move(700, 450);
     await page.mouse.up();
+  };
+  for (const selector of [".logo-stack:last-of-type", ".button-secondary", ".button-primary", ".theme-toggle", ".link", ".identity-link", ".ask-trigger"]) await states(selector);
+  await page.locator(".logo-stack").last().locator(".logo-tile").nth(1).hover();
+  await shot(page, "logos");
+
+  const reopen = async (pill: string) => {
+    await settle(page);
+    if (!(await page.locator(`${pill}[data-open]`).count())) await press(page.locator(`${pill} > button`));
+    await settle(page);
+    await still(page);
+  };
+  for (const selector of [".book-icon-btn:enabled", ".book-icon-btn:disabled", ".book-day[data-open]", ".book-day:not([data-open])"]) {
+    await reopen(".book");
+    if (selector.endsWith(":disabled")) seen[selector] = await looks(page, selector);
+    else await states(selector);
   }
+  await reopen(".book");
+  await press(page.locator('[data-day="2027-01-25"]'));
+  for (const selector of [".book-slot"]) {
+    await reopen(".book");
+    await states(selector);
+  }
+  await page.keyboard.press("Escape");
+  for (const selector of [".ask-link", ".ask-copy"]) {
+    await page.mouse.move(700, 450);
+    await reopen(".ask");
+    await states(selector);
+  }
+  json(seen, "looks");
 });
 
 test("theme", async ({ page }) => {
@@ -189,6 +247,8 @@ test("tab order and focus rings", async ({ page }) => {
     seen.push(await focused(page));
   }
   json(seen, "order");
+  await page.locator(".logo-tile").first().focus();
+  json(await looks(page, ".logo-tile:focus-visible"), "logo-looks");
 });
 
 test("intro", async ({ page }) => {
@@ -210,14 +270,20 @@ test("intro", async ({ page }) => {
   await expect(page.locator("html")).not.toHaveAttribute("data-splash");
 });
 
-test("intro skips on input and reduced motion", async ({ page }) => {
-  await open(page, "/", { intro: true });
-  await expect(page.locator("html")).toHaveAttribute("data-splash", "on");
-  await page.keyboard.press("Shift");
-  await expect(page.locator("html")).not.toHaveAttribute("data-splash");
-  await page.evaluate(() => localStorage.clear());
+for (const type of ["pointerdown", "keydown", "wheel", "touchmove"]) {
+  test(`intro skips on ${type}`, async ({ page }) => {
+    lightOnly();
+    await open(page, "/", { intro: true });
+    await expect(page.locator("html")).toHaveAttribute("data-splash", "on");
+    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBeGreaterThan(7);
+    await page.evaluate((type) => dispatchEvent(new Event(type)), type);
+    await expect(page.locator("html")).not.toHaveAttribute("data-splash");
+  });
+}
+
+test("intro respects reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.reload();
+  await open(page, "/", { intro: true });
   await expect(page.locator("html")).not.toHaveAttribute("data-splash");
 });
 
@@ -230,6 +296,7 @@ test("booking", async ({ page }) => {
     focus.push(await focused(page));
     await shot(page, name);
     expect(await panel(page).ariaSnapshot()).toMatchSnapshot(`${name}.txt`);
+    json(await looks(page, ".book-panel"), `${name}-looks`);
   };
   await press(trigger(page));
   await step("1-month");
@@ -245,7 +312,10 @@ test("booking", async ({ page }) => {
   await page.getByLabel("What should").fill("Hello");
   await press(page.getByLabel("Back"));
   await step("5-times-selected");
-  await press(page.locator("[data-selected]"));
+  await press(page.getByLabel("Back"));
+  await step("5-day-selected");
+  await press(page.locator(".book-day[data-selected]"));
+  await press(page.locator(".book-slot[data-selected]"));
   await step("6-details-kept");
   await press(page.locator(".book-submit"));
   await step("7-done");
@@ -292,6 +362,37 @@ test("booking failures", async ({ page }) => {
   json(texts, "texts");
 });
 
+test("booking validates and sends once", async ({ page }) => {
+  const cal: Cal = {};
+  const calls = await open(page, "/", { cal });
+  await trigger(page).hover();
+  await expect.poll(() => calls.length, "hovering fetches the times").toBe(1);
+  await press(trigger(page));
+  await settle(page);
+  await press(page.locator('[data-day="2027-01-21"]'));
+  await press(page.locator(".book-slot").first());
+  await press(page.locator(".book-submit"));
+  await page.getByLabel("Name").fill("Ada");
+  await page.getByLabel("Email").fill("not an email");
+  await press(page.locator(".book-submit"));
+  await settle(page);
+  expect(calls.length).toBe(1);
+
+  let release = () => {};
+  cal.hold = new Promise<void>((done) => (release = done));
+  await page.getByLabel("Email").fill("ada@example.com");
+  await press(page.locator(".book-submit"));
+  await page.getByLabel("Email").press("Enter");
+  await page.clock.runFor(700);
+  await expect(page.locator(".book-submit")).toBeDisabled();
+  await expect(page).toHaveScreenshot("busy.png");
+  json(await looks(page, ".book-submit"), "busy-looks");
+  release();
+  await expect(page.locator(".book-done")).toBeVisible();
+  expect(calls.length).toBe(2);
+  expect(calls[1].body).not.toHaveProperty("bookingFieldsResponses");
+});
+
 test("booking keyboard and dismissal", async ({ page }) => {
   test.skip(mobile(), "keyboard only");
   await open(page);
@@ -319,19 +420,15 @@ test("booking opens on the first month with times", async ({ page }) => {
 
 test("booking motion", async ({ page }) => {
   await open(page);
-  await trigger(page).dispatchEvent("pointerenter");
+  await trigger(page).hover();
   await trigger(page).focus();
   await settle(page);
   const log: Record<string, string[]> = { open: await motion(trigger(page)) };
   await settle(page);
-  await page.waitForTimeout(500);
-  log.month = await motion(page.getByLabel("Next month"));
-  await page.waitForTimeout(400);
-  log.back = await motion(page.getByLabel("Previous month"));
-  await page.waitForTimeout(400);
-  log.day = await motion(page.locator('[data-day="2027-01-21"]'));
-  await page.waitForTimeout(500);
-  log.close = await motion(page.locator(".book-panel").getByLabel("Close"));
+    log.month = await motion(page.getByLabel("Next month"));
+    log.back = await motion(page.getByLabel("Previous month"));
+    log.day = await motion(page.locator('[data-day="2027-01-21"]'));
+    log.close = await motion(page.locator(".book-panel").getByLabel("Close"));
   json(log, "log");
 });
 
@@ -345,6 +442,7 @@ test("ask ai", async ({ page, context }) => {
   await open(page);
   await press(ask(page));
   await shot(page, "open");
+  json(await looks(page, ".ask"), "looks");
   expect(await page.locator(".ask-pop").ariaSnapshot()).toMatchSnapshot("aria.txt");
   json(await page.locator(".ask-link").evaluateAll((els) => els.map((el) => ["href", "title", "aria-label", "target", "rel"].map((a) => el.getAttribute(a)))), "links");
   await press(page.locator(".ask-copy"));
@@ -424,8 +522,7 @@ test("ask ai motion", async ({ page }) => {
   await askButton(page).dispatchEvent("pointerenter");
   await settle(page);
   const log: Record<string, string[]> = { open: await motion(askButton(page)) };
-  await page.waitForTimeout(500);
-  log.close = await motion(askButton(page));
+    log.close = await motion(askButton(page));
   json(log, "log");
 });
 
@@ -443,6 +540,9 @@ test("mascot", async ({ page }) => {
   const asleep = await face();
   await page.clock.runFor(5000);
   expect(await face()).toBe(asleep); // the loop has stopped
+  await page.locator(".theme-toggle").focus();
+  await page.clock.runFor(1000);
+  expect(await face()).not.toBe(asleep);
 });
 
 for (const name of ["home", "booking", "ask"]) {
@@ -450,6 +550,7 @@ for (const name of ["home", "booking", "ask"]) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await open(page);
     if (name === "home") {
+      json(await animations(page, "body"), "animations");
       if (!mobile()) await page.mouse.move(100, 100);
       return shot(page, "page");
     }
@@ -462,12 +563,12 @@ for (const name of ["home", "booking", "ask"]) {
   });
 }
 
-test("webmcp", async ({ page }) => {
+for (const host of ["document", "navigator"]) test(`webmcp on ${host}`, async ({ page }) => {
   lightOnly();
-  await page.addInitScript(() => {
+  await page.addInitScript((host) => {
     const tools: unknown[] = ((window as any).tools = []);
-    Object.defineProperty(document, "modelContext", { value: { registerTool: (tool: unknown) => { tools.push(tool); return Promise.reject(new Error("rejected tools must not break the page")); } } });
-  });
+    Object.defineProperty((window as any)[host], "modelContext", { value: { registerTool: (tool: unknown) => { tools.push(tool); return Promise.reject(new Error("rejected tools must not break the page")); } } });
+  }, host);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await open(page);

@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 const live = Boolean(process.env.LIVE);
-const url = `http://localhost:${live ? 4322 : 4321}`;
+const url = `http://localhost:${live ? 4322 : 4323}`;
 const desktop = { viewport: { width: 1440, height: 900 } };
 const mobile = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 
@@ -22,5 +22,5 @@ export default defineConfig({
     { name: "mobile-light", use: { ...mobile, colorScheme: "light" } },
     { name: "mobile-dark", use: { ...mobile, colorScheme: "dark" } },
   ],
-  webServer: { command: live ? "node tests/live.mjs" : "npm run build && npm run preview", url, reuseExistingServer: true },
+  webServer: { command: live ? "node tests/live.mjs" : "npm run build && npm run preview -- --port 4323", url, reuseExistingServer: false },
 });
