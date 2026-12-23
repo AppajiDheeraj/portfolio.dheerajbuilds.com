@@ -115,6 +115,7 @@ const looks = (page: Page, selector: string) =>
   });
 
 const states = async (page: Page, selector: string) => {
+  await still(page);
   await page.locator(selector).first().hover();
   const hover = await looks(page, `:is(${selector}):hover`);
   await page.mouse.down();
@@ -360,6 +361,10 @@ test("booking failures", async ({ page }) => {
   await expect(page.locator(".book-foot")).toContainText("load times");
   await shot(page, "load-error");
   await read(".book-foot");
+  await page.keyboard.press("ArrowRight");
+  await press(page.getByLabel("Next month"));
+  await read(".book-foot"); // still there
+  await press(page.getByLabel("Previous month"));
   if (!mobile()) json(await states(page, ".book-text-btn"), "retry-looks");
   cal.slotsStatus = 200;
   await press(page.getByText("Retry"));
@@ -377,6 +382,15 @@ test("booking failures", async ({ page }) => {
   }
   await shot(page, "book-error");
   json(texts, "texts");
+});
+
+test("booking opens on a double click while it downloads", async ({ page }) => {
+  test.skip(Boolean(process.env.LIVE), "the live site has nothing to download");
+  await open(page);
+  await page.route(/book.*\.js/, async (route) => { await new Promise((done) => setTimeout(done, 300)); await route.continue(); });
+  await trigger(page).evaluate((el: HTMLElement) => { el.click(); el.click(); });
+  await expect(page.locator(".book-foot")).toContainText("Times in");
+  await expect(page.locator(".book")).toHaveAttribute("data-open");
 });
 
 test("booking validates and sends once", async ({ page }) => {

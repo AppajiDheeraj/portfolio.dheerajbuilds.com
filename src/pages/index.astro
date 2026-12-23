@@ -240,4 +240,21 @@ const jsonLd = {
 
 <script>
   import "../mascot";
+  import { profile } from "../profile";
+
+  // A second click while a panel downloads mustn't close it again.
+  const onClick = (button: Element, run: (e: MouseEvent) => unknown) => {
+    let busy = false;
+    button.addEventListener("click", async (e) => {
+      if (busy) return;
+      busy = true;
+      try { await run(e as MouseEvent); } finally { busy = false; }
+    });
+  };
+
+  // The booking panel loads on the first sign of intent. If it can't, Cal.com's own page still works.
+  const pill = document.querySelector(".book > button")!;
+  const book = () => import("../book");
+  for (const type of ["pointerenter", "focus"]) pill.addEventListener(type, () => book().then((m) => m.prefetch(), () => {}));
+  onClick(pill, () => book().then((m) => m.toggle(), () => location.assign(profile.links.call)));
 </script>
