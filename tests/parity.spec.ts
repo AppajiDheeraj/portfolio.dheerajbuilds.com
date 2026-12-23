@@ -506,6 +506,17 @@ test("ask ai copy blocked", async ({ page }) => {
   json(seen, "states");
 });
 
+test("ask ai stays closed when the pointer leaves while it downloads", async ({ page }) => {
+  test.skip(mobile(), "mouse only");
+  await open(page);
+  await page.route(/ask.*\.js/, async (route) => { await new Promise((done) => setTimeout(done, 300)); await route.continue(); });
+  await ask(page).hover();
+  await page.mouse.move(600, 400);
+  await page.locator(".ask-pop").waitFor({ state: "attached" });
+  await page.clock.runFor(1000);
+  expect(await askOpen(page)).toBe(false);
+});
+
 test("ask ai hover, pin and keyboard", async ({ page }) => {
   test.skip(mobile(), "mouse and keyboard only");
   await open(page);

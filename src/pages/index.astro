@@ -257,4 +257,18 @@ const jsonLd = {
   const book = () => import("../book");
   for (const type of ["pointerenter", "focus"]) pill.addEventListener(type, () => book().then((m) => m.prefetch(), () => {}));
   onClick(pill, () => book().then((m) => m.toggle(), () => location.assign(profile.links.call)));
+
+  // So does the Ask AI card. It then takes every event, starting with the one that loaded it.
+  const corner = document.querySelector<HTMLElement>(".ask")!;
+  // One shared promise, so a hover and the leave after it run in order. If the download fails, the next event retries.
+  let card: Promise<typeof import("../ask")> | undefined;
+  const ask = (run = (_: typeof import("../ask")) => {}) => (card ??= import("../ask")).then(run, () => (card = undefined));
+  const asker = corner.querySelector("button")!;
+  asker.addEventListener("focus", () => ask());
+  onClick(asker, (e) => ask((m) => m.click(e)));
+  corner.addEventListener("pointerenter", (e) => {
+    const at = performance.now();
+    ask((m) => m.pointerenter(e, at));
+  });
+  corner.addEventListener("pointerleave", (e) => ask((m) => m.pointerleave(e)));
 </script>
