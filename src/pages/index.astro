@@ -1,0 +1,56 @@
+---
+import AskAI from "../components/AskAI.astro";
+import Bio from "../components/Bio.astro";
+import Hero from "../components/Hero.astro";
+import Seo from "../components/Seo.astro";
+import Splash from "../components/Splash.astro";
+import Layout from "../layouts/Layout.astro";
+import { profile } from "../profile";
+
+const title = `${profile.name} | Product Designer and Builder`;
+const column = "mx-auto w-full tablet:max-w-160 tablet:px-10 desktop:mx-0 desktop:max-w-none";
+---
+
+<Layout title={title}>
+  <Seo slot="head" title={title} />
+  <Splash />
+  <main
+    class="min-h-svh pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] desktop:grid desktop:h-dvh desktop:grid-cols-[minmax(0,40.25fr)_minmax(0,59.75fr)]"
+  >
+    <section
+      id="about"
+      aria-label="About"
+      class:list={[
+        column,
+        "flex flex-col gap-6 px-5 pt-[calc(24px+env(safe-area-inset-top))] tablet:pt-10 desktop:gap-7.5 desktop:overflow-auto desktop:p-7.5",
+      ]}
+    >
+      <Hero />
+      <Bio />
+      <hr class="w-full max-w-[29.17em] border-t border-divider text-[0.9375rem] desktop:text-sm" />
+    </section>
+
+    <section
+      aria-label="Work"
+      class:list={[
+        column,
+        "px-3 pt-6 pb-[calc(12px+env(safe-area-inset-bottom))] tablet:pb-10 desktop:min-h-0 desktop:p-3 desktop:pl-7.5",
+      ]}
+    >
+      <div class="stripes grid aspect-4/5 place-items-center rounded-[10px] border border-hairline desktop:aspect-auto desktop:h-full">
+        <span class="rounded-full bg-page px-2.5 py-2 text-xs">Work coming soon</span>
+      </div>
+    </section>
+  </main>
+  <AskAI />
+</Layout>
+
+<style>
+  .stripes {
+    background: repeating-linear-gradient(
+      135deg,
+      light-dark(#f1f1f1, #161616) 0 6px,
+      light-dark(#fafafa, #121212) 6px 12px
+    );
+  }
+</style>

@@ -1,0 +1,45 @@
+---
+import Moon from "../icons/moon.svg";
+import Sun from "../icons/sun.svg";
+---
+
+<button
+  id="theme-toggle"
+  type="button"
+  class="press relative grid size-5 flex-none place-items-center rounded-[5px] bg-surface text-heading before:absolute before:-inset-3 hover:bg-surface-hover"
+  aria-label="Toggle color theme"
+  title="Toggle color theme"
+>
+  <Moon class="moon" width="14" height="14" />
+  <Sun class="sun" width="14" height="14" />
+</button>
+
+<style>
+  .moon,
+  .sun {
+    grid-area: 1 / 1;
+    transition: opacity 360ms, rotate 620ms, scale 620ms;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .sun,
+  :global([data-theme="dark"]) .moon {
+    opacity: 0;
+    rotate: 100deg;
+    scale: 0.35;
+  }
+
+  :global([data-theme="dark"]) .sun {
+    opacity: 1;
+    rotate: 0deg;
+    scale: 1;
+  }
+</style>
+
+<script>
+  document.getElementById("theme-toggle").addEventListener("click", () => {
+    const root = document.documentElement;
+    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    localStorage.theme = root.dataset.theme;
+  });
+</script>

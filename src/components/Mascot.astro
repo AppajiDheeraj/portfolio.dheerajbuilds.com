@@ -1,0 +1,43 @@
+---
+// A small face that blinks and looks at the cursor.
+---
+
+<svg id="mascot" viewBox="-16 -16 32 32" width="32" height="32" aria-hidden="true">
+  <path
+    class="fill-primary"
+    d="M0-15.2C13.2-15.2 15.2-13.2 15.2 0S13.2 15.2 0 15.2-15.2 13.2-15.2 0-13.2-15.2 0-15.2Z"></path>
+  <g id="mascot-eyes" class="fill-on-primary">
+    <rect x="-6.1" y="-4.5" width="3.2" height="7" rx="1.6"></rect>
+    <rect x="2.9" y="-4.5" width="3.2" height="7" rx="1.6"></rect>
+  </g>
+</svg>
+
+<style>
+  #mascot-eyes {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: translate 200ms var(--ease-out);
+  }
+</style>
+
+<script>
+  const mascot = document.getElementById("mascot");
+  const eyes = document.getElementById("mascot-eyes");
+
+  function look(event: PointerEvent) {
+    const box = mascot.getBoundingClientRect();
+    const x = (event.clientX - box.x) / innerWidth;
+    const y = (event.clientY - box.y) / innerHeight;
+    eyes.style.translate = `${x * 5}px ${y * 5}px`;
+  }
+
+  function blink() {
+    eyes.animate({ scale: ["1 1", "1 0.1", "1 1"] }, 160);
+    setTimeout(blink, 2000 + Math.random() * 4000);
+  }
+
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    addEventListener("pointermove", look, { passive: true });
+    setTimeout(blink, 2000);
+  }
+</script>

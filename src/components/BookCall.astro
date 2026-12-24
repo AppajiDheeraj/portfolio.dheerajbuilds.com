@@ -1,0 +1,48 @@
+---
+// The "Book a call" button. Its panel (src/pages/booking.astro) loads right after the page.
+import Meet from "../icons/meet.svg";
+import { profile } from "../profile";
+import Button from "./Button.astro";
+---
+
+<Button
+  id="book-button"
+  class="z-30 aria-busy:opacity-60"
+  type="button"
+  primary
+  aria-haspopup="dialog"
+  aria-expanded="false"
+  data-fallback={profile.links.call}
+>
+  <Meet class="size-4" />
+  <span>Book a call</span>
+</Button>
+
+<script>
+  const button = document.getElementById("book-button");
+  let panel: Promise<void>;
+
+  async function fetchPanel() {
+    const response = await fetch("/booking");
+    if (!response.ok) throw new Error("Couldn’t load the booking panel");
+    button.after(document.createRange().createContextualFragment(await response.text()));
+  }
+
+  const loadPanel = () => (panel ??= fetchPanel());
+  addEventListener("load", loadPanel);
+
+  function openCal() {
+    if (button.ariaBusy !== "true") return;
+    button.ariaBusy = null;
+    location.assign(button.dataset.fallback);
+  }
+
+  // The panel sets aria-busy to "false" once it can open itself. Until then, a click waits
+  // for it, and goes to Cal.com if it can't load.
+  button.addEventListener("click", () => {
+    if (button.ariaBusy) return;
+    button.ariaBusy = "true";
+    loadPanel().catch(openCal);
+    setTimeout(openCal, 8000);
+  });
+</script>

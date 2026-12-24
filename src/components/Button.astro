@@ -1,0 +1,17 @@
+---
+const { primary = false, class: className, ...props } = Astro.props;
+const Tag = props.href ? "a" : "button";
+---
+
+<Tag
+  class:list={[
+    "press relative inline-flex min-h-10 items-center justify-center gap-1.25 rounded-full px-2.5 py-2",
+    "text-xs font-medium whitespace-nowrap hover:[filter:brightness(0.96)] desktop:min-h-8",
+    "pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 pointer-coarse:before:-inset-y-1.5",
+    primary ? "bg-primary text-on-primary" : "bg-pill text-heading",
+    className,
+  ]}
+  {...props}
+>
+  <slot />
+</Tag>

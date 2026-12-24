@@ -5,9 +5,8 @@
 **Product & brand designer** working across web design, web development and AI engineering.
 
 [![Website](https://img.shields.io/badge/portfolio.dheerajbuilds.com-000?style=flat-square&logo=googlechrome&logoColor=white)](https://portfolio.dheerajbuilds.com)
-[![Next.js](https://img.shields.io/badge/Next.js_16-000?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org)
-[![React](https://img.shields.io/badge/React_19-149eca?style=flat-square&logo=react&logoColor=white)](https://react.dev)
-[![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Astro](https://img.shields.io/badge/Astro_7-BC52EE?style=flat-square&logo=astro&logoColor=white)](https://astro.build)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
 [![Vercel](https://img.shields.io/badge/Vercel-000?style=flat-square&logo=vercel&logoColor=white)](https://vercel.com)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square)](LICENSE)
 
@@ -23,45 +22,45 @@ My personal portfolio: one screen with no scrolling on desktop. Who I am and how
 
 - **Book a call**: pick a time and book a meeting from a Cal.com calendar without leaving the page.
 - **Ask AI**: opens ChatGPT, Claude, Gemini or Perplexity with a ready-made question about me, next to a small mascot that follows your cursor.
-- **Light and dark themes**: picked up from your system and set before the page draws, so there's no flash of the wrong theme. The tab icon follows your system too.
-- **Built for agents and search engines**: `llms.txt`, JSON-LD, a sitemap and [WebMCP](https://developer.chrome.com/docs/ai/webmcp) tools.
+- **Light and dark themes**: picked up from your system and set before the page draws, so there's no flash of the wrong theme.
+- **Built for agents and search engines**: `llms.txt`, JSON-LD and a sitemap.
 - **Polished details**: buttons press down when clicked, every control has a visible keyboard focus ring, and motion respects the reduced-motion setting.
 
 ## Getting started
 
 ```sh
 npm install
-npm run dev        # http://localhost:3000
+npm run dev        # http://localhost:4321
 npm run typecheck  # run before shipping
 npm run build
 ```
 
-Change your name and links in [`src/app/profile.ts`](src/app/profile.ts). Guidance for contributors and coding agents is in [AGENTS.md](AGENTS.md).
+Change your name and links in [`src/profile.ts`](src/profile.ts). Guidance for contributors and coding agents is in [AGENTS.md](AGENTS.md).
 
-## Environment
-
-| Variable | Purpose |
-| --- | --- |
-| `NEXT_PUBLIC_SITE_URL` | Sets the base URL for the canonical link, social preview, sitemap, robots, `llms.txt` and JSON-LD. Defaults to `https://portfolio.dheerajbuilds.com`; production builds read it from `.env.production`. |
-
-When the custom domain is reachable over HTTPS, change this value (or override it in Vercel's Production environment) and redeploy.
+The site's address is `site` in [`src/profile.ts`](src/profile.ts). [`public/robots.txt`](public/robots.txt) and `askAiPrompt` name it too.
 
 ## Project structure
 
 ```
-src/app/
-├── page.tsx        # the one-screen layout
-├── profile.ts      # name, links, bio, booking and SEO copy
-├── book-call.tsx   # Cal.com booking panel
-├── ask-ai.tsx      # Ask AI card and mascot
-├── not-found.tsx   # custom 404
-├── icon.svg        # tab icon, switches to white in dark mode
-└── globals.css     # every style and color token
+src/
+├── pages/          # home, 404 and the booking panel
+├── layouts/        # the <head> and theme script shared by every page
+├── components/
+│   ├── Hero        # portrait, name and the two buttons
+│   ├── Bio         # the text, with LogoStack for the logos
+│   ├── BookCall    # booking button; loads pages/booking.astro after the page
+│   ├── AskAI       # Ask AI card, with Mascot
+│   ├── Splash      # first-visit intro
+│   └── ...         # Button, HandNote, Seo, ThemeToggle
+├── icons/          # .svg files, imported as components
+├── styles/         # Tailwind setup and every color
+├── cal.ts          # the two Cal.com requests
+└── profile.ts      # name, links, booking and SEO copy
 ```
 
 ## Roadmap
 
-- [ ] **Preloader**: a short intro shown on your first visit in each browser tab.
+- [x] **Preloader**: a short intro shown on your first visit.
 - [ ] **Work**: case studies for the right-hand column.
 - [ ] **Interactive red panda mascot**: animations that react to your cursor, clicks and idle time.
 

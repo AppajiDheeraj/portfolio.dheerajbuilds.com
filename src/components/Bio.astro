@@ -1,0 +1,34 @@
+---
+import File from "../icons/file.svg";
+import GitHub from "../icons/github.svg";
+import Mail from "../icons/mail.svg";
+import { profile } from "../profile";
+import LogoStack from "./LogoStack.astro";
+
+const { links } = profile;
+const icon = "mr-[0.35em] inline size-[1em] align-[-0.125em] text-heading";
+const link =
+  "press inline-block text-heading underline decoration-hairline decoration-[1.5px] underline-offset-4 hover:decoration-heading";
+---
+
+<div class="grid max-w-[29.17em] gap-[1em] text-[0.9375rem]/[1.65] tracking-[-0.01em] text-pretty desktop:text-sm/[1.65]">
+  <p>
+    I’m an independent product &amp; brand designer, and I work across web design, web development and AI
+    engineering. I pay close attention to what happens between a click and its result. I’ve shipped work at
+    <LogoStack items={profile.work} />, I’m an upcoming intern at <LogoStack items={profile.upcoming} />, and I
+    build with student clubs like <LogoStack items={profile.campus} /> at NITK.
+  </p>
+  <p>My favorite part is getting a rough idea into someone’s hands and seeing where they get stuck.</p>
+  <p>
+    See my code on
+    <span class="whitespace-nowrap"
+      ><GitHub class={icon} /><a class={link} href={links.github} target="_blank" rel="noopener">GitHub</a></span
+    >, email me at
+    <span class="whitespace-nowrap"
+      ><Mail class={icon} /><a class={link} href={`mailto:${links.email}`}>{links.email}</a></span
+    >, or read my
+    <span class="whitespace-nowrap"
+      ><File class={icon} /><a class={link} href={links.resume} target="_blank" rel="noopener">résumé</a></span
+    >.
+  </p>
+</div>
