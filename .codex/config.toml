@@ -1,4 +1,0 @@
-# Project MCP servers for Codex. Keep in sync with .mcp.json (Claude Code).
-[mcp_servers.chrome-devtools]
-command = "npx"
-args = ["-y", "chrome-devtools-mcp@latest"]
