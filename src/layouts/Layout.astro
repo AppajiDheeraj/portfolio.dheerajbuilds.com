@@ -1,0 +1,35 @@
+---
+import { Font } from "astro:assets";
+import { profile } from "../profile";
+import "../styles/global.css";
+
+const { title } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    <meta name="description" content={profile.seoDescription} />
+    <meta name="author" content={profile.name} />
+    <meta name="theme-color" content="#fcfcfc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f0f0f" media="(prefers-color-scheme: dark)" />
+    <link rel="alternate" type="text/plain" href="/llms.txt" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-icon.png" />
+    <Font cssVariable="--font-sans" preload />
+    <Font cssVariable="--font-hand" preload={Astro.url.pathname === "/"} />
+    {/* Runs before the first paint, so the page never flashes the wrong theme. */}
+    <script is:inline>
+      document.documentElement.dataset.theme =
+        localStorage.theme ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    </script>
+    <slot name="head" />
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

@@ -1,14 +1,38 @@
+import sitemap from "@astrojs/sitemap";
+import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, fontProviders } from "astro/config";
+import { profile } from "./src/profile";
 
 const google = fontProviders.google();
 
 export default defineConfig({
+  site: profile.site,
+  scopedStyleStrategy: "class",
+  compressHTML: true, // keeps the spaces around inline links and icons
+  integrations: [sitemap()],
   build: { inlineStylesheets: "always" },
+  vite: {
+    plugins: [tailwindcss()],
+    build: { assetsInlineLimit: 1024 }, // scripts over 1 KB get their own file
+  },
   fonts: [
-    // Geist for all UI type; Caveat for the handwritten note beside the avatar, cut down to its letters.
-    { provider: google, name: "Geist", cssVariable: "--font-sans", weights: ["400 500"], styles: ["normal"], subsets: ["latin", "latin-ext"], fallbacks: ["sans-serif"] },
-    { provider: google, name: "Caveat", cssVariable: "--font-hand", styles: ["normal"], fallbacks: ["sans-serif"], options: { experimental: { glyphs: [..."Okay Obsessed with details"] } } },
+    {
+      provider: google,
+      name: "Geist",
+      cssVariable: "--font-sans",
+      weights: ["400 500"],
+      styles: ["normal"],
+      subsets: ["latin"],
+      fallbacks: ["sans-serif"],
+    },
+    {
+      provider: google,
+      name: "Caveat",
+      cssVariable: "--font-hand",
+      styles: ["normal"],
+      fallbacks: ["sans-serif"],
+      // Only the letters in HandNote.astro are downloaded.
+      options: { experimental: { glyphs: [..."Okay Obsessed with details"] } },
+    },
   ],
-  // Same reach as the Next.js build. Without it, Safari 15 and Chrome 119 lose the mobile layout and masks.
-  vite: { build: { cssTarget: ["chrome100", "safari15"] } },
 });

@@ -6,13 +6,15 @@ Appaji Dheeraj's personal portfolio at dheerajbuilds.com. It is one screen with 
 
 ## Stack
 
-- Astro, static output, TypeScript, plain CSS in `src/styles`. No UI or CSS framework.
+- Astro 7, static output, Tailwind CSS 4. No React and no UI framework.
+- Keep it simple: one `.astro` file per part of the page, holding its own markup, styles and script. Prefer what the browser and Astro already do over new code or packages.
 - Identity and links live in `src/profile.ts`. Change them there, not in markup.
-- Theme is `<html data-theme>`, set before paint by the inline script in `src/Base.astro`. Read it from the DOM.
-- Fonts: Geist and Caveat through Astro's Fonts API in `astro.config.ts`. Caveat only ships the letters listed there. Swap Geist through the `--font-sans` variable.
-- The booking panel (`src/book.ts`) and Ask AI card (`src/ask.ts`) load on first hover, focus or click. Import their CSS with `?inline`, or Astro puts it in the page's HTML.
-- The mascot (`src/mascot.ts`) draws every frame only while its face is changing, and 8 times a second otherwise. Nothing on the page may run a constant full-rate loop.
-- The home page's HTML, CSS and inline scripts must stay under 14 KB gzipped.
+- Colors live in `src/styles/global.css`, each as `light-dark(light, dark)`, and become Tailwind classes such as `text-heading`. The theme is `<html data-theme>`.
+- Use Tailwind classes for layout and type. Use a `<style>` block in the component for animations and states that would make a class list hard to read.
+- Icons are `.svg` files in `src/icons`, imported as components.
+- Fonts: Geist and Caveat through Astro's Fonts API in `astro.config.ts`. Caveat only ships the letters listed there.
+- Comments explain why, never what.
+- The home page's HTML, CSS and inline scripts must stay under 14,000 bytes gzipped: `npm run build && gzip -9c dist/index.html | wc -c`.
 - Run with `npm run dev`; check with `npm run typecheck` and `npm run build`.
 
 ## Design bar
@@ -27,7 +29,7 @@ Rules:
 
 - Desktop (> 860px) must fit in `100dvh` with no scroll. Below that the columns stack and the page scrolls.
 - Interactive elements: `scale(0.97)` on `:active`, hover styles only inside `@media (hover: hover) and (pointer: fine)`, honor `prefers-reduced-motion`.
-- Colors are CSS variables on `:root` with a `[data-theme="dark"]` override. Never hard-code a color in a component.
+- Every color needs a light and a dark value, through `light-dark()`. Never hard-code a color for a single theme in a component.
 - Verify every visual change at 1440×900 and 390×844, in light and dark, and with the keyboard (visible focus ring on every link and button).
 
 ## Skills to use

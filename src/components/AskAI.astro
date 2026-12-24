@@ -1,0 +1,152 @@
+---
+// The "Ask AI" pill in the corner. Its card is a native popover, so the browser
+// handles opening, Escape, outside clicks and focus.
+import ChatGPT from "../icons/chatgpt.svg";
+import Check from "../icons/check.svg";
+import Claude from "../icons/claude.svg";
+import Copy from "../icons/copy.svg";
+import Gemini from "../icons/gemini.svg";
+import Perplexity from "../icons/perplexity.svg";
+import { profile } from "../profile";
+import Mascot from "./Mascot.astro";
+
+const question = encodeURIComponent(profile.askAiPrompt);
+const assistants = [
+  { name: "ChatGPT", icon: ChatGPT, href: `https://chatgpt.com/?hints=search&q=${question}` },
+  { name: "Claude", icon: Claude, href: `https://claude.ai/new?q=${question}` },
+  { name: "Gemini", icon: Gemini, href: `https://www.google.com/search?udm=50&q=${question}` },
+  { name: "Perplexity", icon: Perplexity, href: `https://www.perplexity.ai/search?q=${question}` },
+];
+---
+
+<button
+  type="button"
+  popovertarget="ask-card"
+  class="ask press fixed z-30 flex items-center rounded-full bg-pill p-1 pl-3.5 text-xs font-medium text-heading hover:[filter:brightness(0.96)]"
+>
+  <span class="pr-2">Ask AI</span>
+  <Mascot />
+</button>
+
+<div id="ask-card" popover role="dialog" aria-labelledby="ask-title">
+  <div class="card bg-primary p-4 text-xs text-on-primary">
+    <h2 id="ask-title" class="text-[13px]/4.5 font-medium">Ask an AI about me</h2>
+    <p class="mt-0.5 mb-3 text-pretty text-popup-muted">
+      Opens your favorite assistant with a question about me already typed in.
+    </p>
+    <ul class="grid grid-cols-4 gap-0.75">
+      {
+        assistants.map(({ name, icon, href }) => (
+          <li class="group">
+            <a
+              class="press grid h-11 place-items-center rounded-lg bg-popup-field group-first:rounded-l-[22px] group-last:rounded-r-[22px] hover:bg-popup-hover"
+              href={href}
+              target="_blank"
+              rel="noopener"
+              aria-label={`Ask ${name}`}
+              title={name}
+            >
+              <span class="logo" style={`mask-image: url(${icon.src})`} />
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+    <button
+      id="ask-copy"
+      type="button"
+      data-prompt={profile.askAiPrompt}
+      class="group press mt-7.5 flex items-center gap-1.5 py-1.5 text-popup-muted data-copied:text-on-primary hover:text-on-primary"
+    >
+      <Copy class="size-3.25 group-data-copied:hidden" />
+      <Check class="hidden size-3.25 group-data-copied:block" />
+      <span
+        aria-live="polite"
+        class="underline decoration-transparent decoration-[1.5px] underline-offset-4 group-hover:decoration-popup-muted"
+        >Copy the prompt instead</span
+      >
+    </button>
+  </div>
+</div>
+
+<style>
+  .ask {
+    right: max(23px, env(safe-area-inset-right) + 11px);
+    bottom: max(23px, env(safe-area-inset-bottom) + 11px);
+  }
+
+  .ask:has(+ :popover-open) {
+    background: none;
+  }
+
+  #ask-card {
+    position: fixed;
+    inset: auto max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) auto;
+    overflow: visible;
+    background: none;
+    border-radius: 18px;
+    box-shadow: 0 18px 56px var(--color-popup-shadow); /* unlike drop-shadow, stays off the mascot */
+    opacity: 0;
+    scale: 0.92;
+    transform-origin: calc(100% - 31px) calc(100% - 31px);
+    pointer-events: none;
+    transition: 180ms var(--ease-out);
+    transition-property: opacity, scale, display, overlay;
+    transition-behavior: allow-discrete;
+
+    &:popover-open {
+      opacity: 1;
+      scale: 1;
+
+      @starting-style {
+        opacity: 0;
+        scale: 0.92;
+      }
+    }
+  }
+
+  /* A 288×196 card with a round pocket cut out of its corner for the mascot. */
+  .card {
+    width: 288px;
+    height: 196px;
+    pointer-events: auto;
+    clip-path: path(
+      "M18 0H270a18 18 0 0 1 18 18v124.89a9.11 9.11 0 0 1-15.56 6.44 22 22 0 0 0-31.11 0 22 22 0 0 0 0 31.11 9.11 9.11 0 0 1-6.44 15.56H18a18 18 0 0 1-18-18V18A18 18 0 0 1 18 0Z"
+    );
+  }
+
+  /* Used as a mask, so a logo takes the text color and only downloads when the card opens. */
+  .logo {
+    width: 18px;
+    height: 18px;
+    background: currentColor;
+  }
+
+  .card :focus-visible {
+    outline-color: var(--color-on-primary);
+    outline-offset: 1px;
+  }
+</style>
+
+<script>
+  const card = document.getElementById("ask-card");
+  const copy = document.getElementById("ask-copy");
+  const label = copy.querySelector("span");
+  const defaultLabel = label.textContent;
+
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(copy.dataset.prompt);
+      copy.dataset.copied = "";
+      label.textContent = "Copied to clipboard";
+    } catch {
+      label.textContent = "Browser blocked copying";
+    }
+    setTimeout(() => {
+      delete copy.dataset.copied;
+      label.textContent = defaultLabel;
+    }, 1600);
+  });
+
+  card.querySelector("ul").addEventListener("click", () => card.hidePopover());
+</script>

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true" fill="none">
+  <path d="M9.168 9.073c-.569-.393-.577-1.231-.015-1.635l4.597-3.301c.662-.475 1.583-.003 1.583.811v6.48c0 .806-.905 1.28-1.568.821z" fill="url(#meet-a)" />
+  <path d="M.667 5.917A3.667 3.667 0 0 1 4.333 2.25h5.334c.92 0 1.666.746 1.666 1.667v8.166c0 .92-.746 1.667-1.666 1.667H2.333c-.92 0-1.666-.746-1.666-1.667z" fill="url(#meet-b)" />
+  <g clip-path="url(#meet-m)">
+    <path d="M6.159 8.267 15.326 3v10.333z" fill="url(#meet-c)" filter="url(#meet-f)" />
+  </g>
+  <circle cx="3.167" cy="11.25" r="1.167" fill="#fff" />
+  <defs>
+    <clipPath id="meet-m"><path d="M.667 5.917A3.667 3.667 0 0 1 4.333 2.25h5.334c.92 0 1.666.746 1.666 1.667v8.166c0 .92-.746 1.667-1.666 1.667H2.333c-.92 0-1.666-.746-1.666-1.667z" /></clipPath>
+    <filter id="meet-f" x="3.826" y=".667" width="13.833" height="15" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="1.167" />
+    </filter>
+    <linearGradient id="meet-a" x1="10.733" y1="8.703" x2="18.933" y2="8.703" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F6A100" />
+      <stop offset="1" stop-color="#FFBE00" />
+    </linearGradient>
+    <radialGradient id="meet-b" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(-13.3104 0 0 -11.321 13.36 8)">
+      <stop offset=".15" stop-color="#FFE921" />
+      <stop offset="1" stop-color="#FEC700" />
+    </radialGradient>
+    <linearGradient id="meet-c" x1="11.352" y1="7.61" x2="6.542" y2="7.599" gradientUnits="userSpaceOnUse">
+      <stop offset=".15" stop-color="#FFB5E8" />
+      <stop offset="1" stop-color="#FFDBF5" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+</svg>

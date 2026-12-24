@@ -1,0 +1,109 @@
+---
+// The pen note beside the portrait: "Okay" is struck out and corrected to "Obsessed".
+---
+
+<div class="note" aria-hidden="true">
+  <span class="line">
+    <span class="struck">Okay</span>
+    <span class="correction">Obsessed</span>
+    with details
+  </span>
+  <svg class="arrow" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path pathLength="1" d="M34 4c1 15-5 26-21 30" />
+    <path pathLength="1" d="m22 37-9-3 7.5-8" />
+  </svg>
+</div>
+
+<style>
+  .note {
+    position: absolute;
+    bottom: 8%;
+    left: 100%;
+    margin-left: 6px;
+    color: var(--color-note);
+    font: 1.125rem / 1 var(--font-hand), cursive;
+    white-space: nowrap;
+    pointer-events: none;
+    user-select: none;
+
+    @media (width > 860px) {
+      font-size: 1.375rem;
+    }
+  }
+
+  .line {
+    position: relative;
+    display: block;
+    margin: 20px 0 0 20px;
+    rotate: -3deg;
+    animation: appear 400ms var(--ease-out) 300ms backwards;
+  }
+
+  .struck {
+    position: relative;
+  }
+
+  .struck::after {
+    content: "";
+    position: absolute;
+    inset: 55% -2px auto;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    transform-origin: left;
+    animation: strike 220ms var(--ease-out) 750ms backwards;
+  }
+
+  .correction {
+    position: absolute;
+    top: calc(-20px - 0.13em);
+    left: 0;
+    color: var(--color-heading);
+    rotate: -3deg;
+    animation: write 450ms var(--ease-out) 1000ms backwards;
+  }
+
+  .arrow {
+    width: 32px;
+    margin-left: 2px;
+    rotate: 6deg;
+  }
+
+  .arrow path {
+    stroke-dasharray: 1 2;
+    animation: draw 380ms var(--ease-out) 1350ms backwards;
+  }
+
+  .arrow path + path {
+    animation-duration: 200ms;
+    animation-delay: 1650ms;
+  }
+
+  @keyframes appear {
+    from {
+      opacity: 0;
+      translate: 0 4px;
+    }
+  }
+
+  @keyframes strike {
+    from {
+      scale: 0 1;
+    }
+  }
+
+  @keyframes write {
+    from {
+      clip-path: inset(-4px 100% -4px 0);
+    }
+    to {
+      clip-path: inset(-4px -8px -4px 0);
+    }
+  }
+
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 1.2;
+    }
+  }
+</style>

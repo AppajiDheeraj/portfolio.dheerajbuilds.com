@@ -1,39 +1,46 @@
 ---
-import Base from "../Base.astro";
+import Button from "../components/Button.astro";
+import ArrowLeft from "../icons/arrow-left.svg";
+import Layout from "../layouts/Layout.astro";
 import { profile } from "../profile";
-import "../styles/404.css";
 ---
 
-<Base title="404">
+<Layout title="404">
   <Fragment slot="head">
     <meta name="robots" content="noindex, follow" />
     <link rel="preload" href="/404/grass.webp" as="image" />
   </Fragment>
-  <main class="lost">
-    <header class="lost-top">
-      <a class="lost-brand" href="/" aria-label={`${profile.siteName} portfolio, home`}>
-        <img class="lost-avatar" src="/icon.svg" alt="" width="28" height="28" />
-        <span class="lost-wordmark" aria-hidden="true">{profile.siteName}</span>
+
+  <main
+    class="relative flex min-h-svh flex-col justify-between overflow-clip px-5 pt-[calc(20px+env(safe-area-inset-top))] desktop:h-dvh desktop:px-7.5 desktop:pt-7.5"
+  >
+    <header class="flex items-center justify-between gap-4">
+      <a
+        class="press inline-flex items-center gap-2.5 rounded-lg text-sm/none font-medium tracking-[-0.01em] text-heading"
+        href="/"
+        aria-label={`${profile.siteName} portfolio, home`}
+      >
+        <img src="/icon.svg" alt="" width="28" height="28" />
+        {profile.siteName}
       </a>
-      <a class="button button-secondary" href="/">
-        <span class="button-content">
-          <svg viewBox="0 0 12 12" fill="none" aria-hidden="true" class="button-icon">
-            <path d="M10 6H2.5M5.5 2.5 2 6l3.5 3.5" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-          <span>Back to Home</span>
-        </span>
-      </a>
+      <Button href="/">
+        <ArrowLeft class="size-2.5" />
+        Back to Home
+      </Button>
     </header>
 
-    <section class="lost-copy">
-      <h1 class="lost-title"><span class="visually-hidden">404: </span>This page wandered off.</h1>
-      <p class="lost-sub">The link may be old, or the page has moved. Everything else is where you left it.</p>
+    <section class="rise copy grid justify-items-center gap-2.5 text-center">
+      <h1 class="title font-medium text-heading">
+        <span class="sr-only">404: </span>This page wandered off.
+      </h1>
+      <p class="max-w-[40ch] text-[0.9375rem]/[1.65] tracking-[-0.01em] text-pretty desktop:text-sm/[1.65]">
+        The link may be old, or the page has moved. Everything else is where you left it.
+      </p>
     </section>
 
-    <figure class="lost-scene">
-      <div class="lost-art">
-        <p class="lost-numeral" aria-hidden="true">404</p>
-        <!-- The art uses 72% of the stage height and is capped by the panel width. -->
+    <div class="scene">
+      <div class="art">
+        <p class="rise numeral" aria-hidden="true">404</p>
         <img
           src="/404/van.webp"
           srcset="/404/van-400.webp 400w, /404/van-840.webp 840w, /404/van.webp 1280w"
@@ -44,8 +51,99 @@ import "../styles/404.css";
           fetchpriority="high"
         />
       </div>
-    </figure>
+    </div>
 
-    <div class="lost-ground" aria-hidden="true"></div>
+    <div class="grass" aria-hidden="true"></div>
   </main>
-</Base>
+</Layout>
+
+<style>
+  .copy {
+    padding-block: 48px 32px;
+  }
+
+  .title {
+    font-size: clamp(1.75rem, 3.4vw, 2.5rem);
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+
+  .scene {
+    position: relative;
+    aspect-ratio: 1510 / 1400;
+  }
+
+  @media (width > 860px) {
+    .copy {
+      padding-block: clamp(24px, 6dvh, 64px) clamp(20px, 4dvh, 40px);
+    }
+
+    .scene {
+      flex: 1;
+      aspect-ratio: auto;
+    }
+  }
+
+  .art {
+    position: absolute;
+    z-index: 1;
+    bottom: 0;
+    left: 50%;
+    height: 72%;
+    max-width: 100%;
+    aspect-ratio: 1510 / 1006;
+    translate: -50% 3.5%; /* sinks the wheels into the grass */
+    container-type: size;
+  }
+
+  /* A soft light behind the van in dark mode. */
+  .art::before {
+    content: "";
+    position: absolute;
+    inset: -10% 5% 20%;
+    background: radial-gradient(closest-side, light-dark(transparent, rgb(255 255 255 / 0.07)), transparent);
+  }
+
+  /* Fades the sides of the van's own grass into the grass strip. */
+  .art img {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    mask:
+      linear-gradient(black, black) top / 100% 76% no-repeat,
+      linear-gradient(to right, transparent 2%, black 16%, black 86%, transparent 98%);
+  }
+
+  .numeral {
+    position: absolute;
+    bottom: 68%;
+    left: 50%;
+    color: light-dark(#b4b4b4, #4a4a4a);
+    font-size: 92cqh;
+    font-weight: 500;
+    line-height: 0.74;
+    letter-spacing: -0.06em;
+    font-variant-numeric: tabular-nums;
+    transform: translateX(-50%);
+    mask-image: linear-gradient(to bottom, black 10%, transparent 92%);
+  }
+
+  .grass {
+    position: absolute;
+    inset: auto 0 0;
+    height: clamp(56px, 12dvh, 116px);
+    background: url("/404/grass.webp") center bottom / auto 100% repeat-x;
+  }
+
+  .rise {
+    animation: rise 500ms var(--ease-out) backwards;
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 8px;
+    }
+  }
+</style>

@@ -6,7 +6,7 @@
 
 [![Website](https://img.shields.io/badge/portfolio.dheerajbuilds.com-000?style=flat-square&logo=googlechrome&logoColor=white)](https://portfolio.dheerajbuilds.com)
 [![Astro](https://img.shields.io/badge/Astro_7-BC52EE?style=flat-square&logo=astro&logoColor=white)](https://astro.build)
-[![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
 [![Vercel](https://img.shields.io/badge/Vercel-000?style=flat-square&logo=vercel&logoColor=white)](https://vercel.com)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square)](LICENSE)
 
@@ -22,8 +22,8 @@ My personal portfolio: one screen with no scrolling on desktop. Who I am and how
 
 - **Book a call**: pick a time and book a meeting from a Cal.com calendar without leaving the page.
 - **Ask AI**: opens ChatGPT, Claude, Gemini or Perplexity with a ready-made question about me, next to a small mascot that follows your cursor.
-- **Light and dark themes**: picked up from your system and set before the page draws, so there's no flash of the wrong theme. The tab icon follows your system too.
-- **Built for agents and search engines**: `llms.txt`, JSON-LD, a sitemap and [WebMCP](https://developer.chrome.com/docs/ai/webmcp) tools.
+- **Light and dark themes**: picked up from your system and set before the page draws, so there's no flash of the wrong theme.
+- **Built for agents and search engines**: `llms.txt`, JSON-LD and a sitemap.
 - **Polished details**: buttons press down when clicked, every control has a visible keyboard focus ring, and motion respects the reduced-motion setting.
 
 ## Getting started
@@ -37,28 +37,25 @@ npm run build
 
 Change your name and links in [`src/profile.ts`](src/profile.ts). Guidance for contributors and coding agents is in [AGENTS.md](AGENTS.md).
 
-## Environment
-
-All optional; see [`.env.example`](.env.example).
-
-| Variable | Purpose |
-| --- | --- |
-| `WEBMCP_ORIGIN_TRIAL_TOKEN` | Chrome origin trial token for the WebMCP tools |
-
 The site's address is `site` in [`src/profile.ts`](src/profile.ts). [`public/robots.txt`](public/robots.txt) and `askAiPrompt` name it too.
 
 ## Project structure
 
 ```
 src/
-├── pages/          # home, 404, sitemap and llms.txt
-├── Base.astro      # head tags and the theme script
-├── profile.ts      # name, links, bio, booking and SEO copy
-├── Splash.astro    # first-visit intro
-├── book.ts         # Cal.com booking panel, loaded on use
-├── ask.ts          # Ask AI card, loaded on use
-├── mascot.ts       # the Ask AI mascot
-└── styles/         # every style and color token
+├── pages/          # home, 404 and llms.txt
+├── layouts/        # the <head> and theme script shared by every page
+├── components/
+│   ├── Hero        # portrait, name and the two buttons
+│   ├── Bio         # the text, with LogoStack for the logos
+│   ├── BookCall    # booking panel
+│   ├── AskAI       # Ask AI card, with Mascot
+│   ├── Splash      # first-visit intro
+│   └── ...         # Button, HandNote, Seo, ThemeToggle
+├── icons/          # .svg files, imported as components
+├── styles/         # Tailwind setup and every color
+├── cal.ts          # the two Cal.com requests
+└── profile.ts      # name, links, booking and SEO copy
 ```
 
 ## Roadmap

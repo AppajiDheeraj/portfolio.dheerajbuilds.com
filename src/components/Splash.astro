@@ -1,0 +1,193 @@
+---
+// First-visit intro: "I'm (portrait) Dheeraj" shows in the middle of the screen, then the
+// portrait and name fly to their place on the page. They are the page's own elements.
+---
+
+{/*
+  Runs before the first paint. Plays once per visitor, and never with reduced motion.
+  If the intro hasn't started after 4 seconds, the page shows without it.
+*/}
+<script is:inline>
+  if (!localStorage.splash && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const { dataset } = document.documentElement;
+    dataset.splash = "";
+    setTimeout(() => dataset.splash || delete dataset.splash, 4000);
+  }
+</script>
+
+<div id="splash" aria-hidden="true">
+  <div id="splash-dots"></div>
+  <span id="splash-im">I’m</span>
+</div>
+
+<style is:global>
+  #splash {
+    display: none;
+  }
+
+  [data-splash] {
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: block;
+      background: var(--color-page);
+      color: var(--color-heading);
+      font-size: min(52px, 9.5vw);
+      font-weight: 500;
+      line-height: 1;
+    }
+
+    #splash-im {
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+
+    /* A dot grid that fades out toward the edges and leaves room for the words. */
+    #splash-dots {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(light-dark(#bebebe, #505050) 0.65px, transparent 0.95px) center / 18px 18px;
+      mask:
+        radial-gradient(ellipse 7.5em 3.8em, transparent 58%, black) intersect,
+        radial-gradient(
+          ellipse 62% 66%,
+          black 25%,
+          rgb(0 0 0 / 0.72) 45%,
+          rgb(0 0 0 / 0.32) 68%,
+          rgb(0 0 0 / 0.08) 87%,
+          transparent
+        );
+    }
+
+    #avatar,
+    #name,
+    #handle {
+      position: relative;
+      z-index: 1001;
+    }
+
+    #avatar {
+      z-index: 1002;
+    }
+
+    #splash-dots,
+    #splash-im,
+    #avatar,
+    #name,
+    #handle {
+      opacity: 0;
+    }
+
+    .note {
+      visibility: hidden;
+    }
+
+    .note * {
+      animation: none;
+    }
+
+    #about {
+      overflow: visible;
+    }
+  }
+</style>
+
+<script>
+  const root = document.documentElement;
+  const [splash, dots, im, avatar, name, firstName, lastName, handle] = [
+    "splash", "splash-dots", "splash-im", "avatar", "name", "first-name", "last-name", "handle",
+  ].map((id) => document.getElementById(id));
+  const portrait = avatar.querySelector("img");
+
+  const FADE = 300;
+  const HOLD = 950;
+  const FLIGHT = 700;
+  const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
+  const EASE_FLIGHT = "cubic-bezier(0.5, 0, 0.2, 1)";
+
+  const animations: Animation[] = [];
+  const skip = new AbortController();
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  function animate(element: Element, keyframes: PropertyIndexedKeyframes, duration: number, delay = 0, easing = EASE_OUT) {
+    const animation = element.animate(keyframes, { duration, delay, easing, fill: "both" });
+    animations.push(animation);
+    return animation.finished;
+  }
+
+  function finish() {
+    skip.abort();
+    animations.forEach((animation) => animation.cancel());
+    delete root.dataset.splash;
+  }
+
+  const center = (element: Element) => {
+    const box = element.getBoundingClientRect();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+
+  // The transform that scales `element` and puts its `part` in the middle of the screen's height, at x.
+  function placeAt(x: number, scale: number, element: Element, part = element) {
+    const from = center(element);
+    const offset = { x: center(part).x - from.x, y: center(part).y - from.y };
+    return `translate(${x - from.x - offset.x * scale}px, ${innerHeight / 2 - from.y - offset.y * scale}px) scale(${scale})`;
+  }
+
+  async function play() {
+    if (document.hidden) {
+      await new Promise((resolve) => document.addEventListener("visibilitychange", resolve, { once: true }));
+    }
+    if (!("splash" in root.dataset)) return;
+    root.dataset.splash = "playing";
+    localStorage.splash = "1";
+    for (const type of ["pointerdown", "keydown", "wheel", "touchmove"]) {
+      addEventListener(type, finish, { signal: skip.signal, passive: true });
+    }
+
+    // On a slow connection, skip the intro.
+    const loaded = Promise.all([portrait.decode(), document.fonts.ready]).then(() => true);
+    if (!(await Promise.race([loaded, wait(900)]))) return finish();
+    if (skip.signal.aborted) return;
+
+    // Lay out "I'm (portrait) Dheeraj" as one centered line.
+    const textSize = parseFloat(getComputedStyle(im).fontSize);
+    const nameScale = textSize / parseFloat(getComputedStyle(name).fontSize);
+    const nameWidth = lastName.offsetWidth * nameScale;
+    const portraitSize = textSize * 3;
+    const gap = textSize * 0.35;
+    const left = (innerWidth - im.offsetWidth - portraitSize - nameWidth - gap * 2) / 2;
+    const portraitX = left + im.offsetWidth + gap + portraitSize / 2;
+    const nameX = portraitX + portraitSize / 2 + gap + nameWidth / 2;
+
+    const imAt = `translate(${left}px, ${(innerHeight - im.offsetHeight) / 2}px)`;
+    const avatarFrom = placeAt(portraitX, portraitSize / avatar.offsetWidth, avatar);
+    const nameFrom = placeAt(nameX, nameScale, name, lastName);
+    const closeUp = "translate(-1.1%, 18.1%) scale(1.384)"; // frames the face inside the circle
+    const cornerRadius = getComputedStyle(avatar).borderRadius;
+
+    animate(im, { transform: [imAt, imAt] }, 0);
+    animate(avatar, { transform: [avatarFrom, avatarFrom], borderRadius: ["50%", "50%"] }, 0);
+    animate(portrait, { transform: [closeUp, closeUp] }, 0);
+    animate(name, { transform: [nameFrom, nameFrom] }, 0);
+    animate(firstName, { opacity: [0, 0] }, 0);
+    for (const element of [dots, im, avatar, name]) animate(element, { opacity: [0, 1] }, FADE);
+    await wait(HOLD);
+    if (skip.signal.aborted) return;
+
+    // Fly home. Everything else fades in as they land.
+    animate(im, { opacity: [1, 0] }, 160);
+    animate(dots, { opacity: [1, 0] }, FADE);
+    animate(avatar, { borderRadius: ["50%", cornerRadius] }, FLIGHT, 0, EASE_FLIGHT);
+    animate(avatar, { transform: [avatarFrom, "none"] }, FLIGHT, 0, EASE_FLIGHT);
+    animate(portrait, { transform: [closeUp, "none"] }, FLIGHT, 0, EASE_FLIGHT);
+    animate(name, { transform: [nameFrom, "none"] }, FLIGHT, 40, EASE_FLIGHT);
+    animate(firstName, { opacity: [0, 1] }, FADE, 380, "ease-out");
+    animate(handle, { opacity: [0, 1] }, 180, 640, "ease-out");
+    await animate(splash, { opacity: [1, 0] }, 300, 520, "ease-out");
+    finish();
+  }
+
+  play().catch(finish);
+</script>

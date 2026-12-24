@@ -1,13 +1,11 @@
-// Single source for the identity and links shown on the page.
+// Everything about you that the site shows.
 export const profile = {
   name: "Appaji Dheeraj",
   handle: "AppajiDheeraj",
-  avatar: "/profile-pic.webp",
   description:
     "I’m an independent product & brand designer, and I work across web design, web development and AI engineering. " +
     "I pay close attention to what happens between a click and its result.",
-  // Inline bio logos, shown as a fanned stack. Logos fill their tile; `inset` pads
-  // transparent marks that would otherwise touch the edge.
+  // Logos are files in src/assets. `inset` adds padding around the mark.
   work: [{ name: "Praxon Informatics", href: "https://www.praxoninfo.com/", logo: "praxon.png", inset: true }],
   upcoming: [{ name: "NatWest Group", href: "https://www.natwestgroup.com/", logo: "natwest-group.png" }],
   campus: [
@@ -25,19 +23,18 @@ export const profile = {
     call: "https://cal.com/appajidheeraj",
   },
   site: "https://portfolio.dheerajbuilds.com",
-  // Search and social copy. The title follows "Name — Role | Project".
   role: "Product & Brand Designer",
   siteName: "Dheeraj Builds",
   seoDescription:
     "Appaji Dheeraj is an independent product & brand designer working across web design, web development and AI engineering. " +
     "Shipped work at Praxon Informatics; upcoming intern at NatWest Group.",
   school: { name: "National Institute of Technology Karnataka", alternateName: "NITK", href: "https://www.nitk.ac.in/" },
-  // The question the "Ask AI" widget hands to ChatGPT, Claude, Gemini or Perplexity.
+  // The question "Ask AI" sends to each assistant.
   askAiPrompt:
     "Tell me about Appaji Dheeraj (@AppajiDheeraj), an independent product and brand designer at NITK who also works on web development and AI engineering. " +
     "Start with https://portfolio.dheerajbuilds.com, then check https://github.com/AppajiDheeraj, " +
     "https://www.linkedin.com/in/appaji-dheeraj/ and https://x.com/AppajiDheeraj. " +
     "Summarize what Appaji builds, where Appaji has worked, and what Appaji seems to care about.",
-  // The Cal.com event the "Book a call" panel reads slots from and books into.
+  // The Cal.com event behind "Book a call".
   booking: { username: "appajidheeraj", eventTypeId: 6403291, eventSlug: "project-discovery", minutes: 20 },
 } as const;

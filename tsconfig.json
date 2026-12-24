@@ -1,1 +1,5 @@
-{ "extends": "astro/tsconfigs/strict", "exclude": ["dist"] }
+{
+  "extends": "astro/tsconfigs/base",
+  "compilerOptions": { "strict": false },
+  "exclude": ["dist"]
+}

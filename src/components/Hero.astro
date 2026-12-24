@@ -1,0 +1,56 @@
+---
+import { Image } from "astro:assets";
+import avatar from "../../public/profile-pic.webp";
+import X from "../icons/x.svg";
+import { profile } from "../profile";
+import BookCall from "./BookCall.astro";
+import Button from "./Button.astro";
+import HandNote from "./HandNote.astro";
+import ThemeToggle from "./ThemeToggle.astro";
+
+const { links, handle } = profile;
+const [firstName, lastName] = profile.name.split(" ");
+const link = "rounded-xs focus-visible:outline-offset-2";
+---
+
+<header class="flex items-start justify-between gap-3.75">
+  <div class="grid gap-3.75">
+    <div class="relative w-fit">
+      <div
+        id="avatar"
+        class="relative size-20 overflow-hidden rounded-[10px] bg-[light-dark(#f7f1e3,#1c1a16)] after:absolute after:inset-0 after:rounded-[inherit] after:border after:border-divider desktop:size-26.25"
+      >
+        <Image
+          src={avatar}
+          alt=""
+          loading="eager"
+          quality={90}
+          widths={[256, 384, 640]}
+          sizes="(max-width: 860px) 165px, 232px"
+          class="size-full object-cover"
+        />
+      </div>
+      <HandNote />
+    </div>
+    <div class="grid justify-items-start gap-1.25">
+      <h1 id="name" class="text-sm/4.5 font-medium text-heading">
+        <a class={link} href={links.linkedin} target="_blank" rel="noopener">
+          <span id="first-name">{firstName}</span>
+          <span id="last-name" class="inline-block">{lastName}</span>
+        </a>
+      </h1>
+      <p id="handle" class="text-xs">
+        <a class={link} href={links.twitter} target="_blank" rel="noopener">@{handle.toLowerCase()}</a>
+      </p>
+    </div>
+  </div>
+  <ThemeToggle />
+</header>
+
+<div class="relative grid max-w-90 grid-cols-2 gap-2.5 desktop:flex desktop:max-w-none">
+  <Button href={links.chat} target="_blank" rel="noopener">
+    <X class="size-2.5" />
+    Let’s chat
+  </Button>
+  <BookCall />
+</div>

@@ -1,0 +1,143 @@
+/* Tailwind without its reset; the small one below is all this site needs. */
+@layer theme, base, utilities;
+@import "tailwindcss/theme" layer(theme);
+@import "tailwindcss/utilities" layer(utilities) source("..");
+
+/* Words in the scripts that Tailwind mistakes for classes. */
+@source not inline("{ease-out,filter,outline,transform,transition,visible}");
+
+/* Every color is light-dark(light, dark). */
+@theme {
+  --font-*: initial;
+  --breakpoint-*: initial;
+  --breakpoint-tablet: 601px;
+  --breakpoint-desktop: 861px;
+
+  --color-page: light-dark(#fcfcfc, #0f0f0f);
+  --color-heading: light-dark(#202020, #ededed);
+  --color-body: light-dark(#646464, #a1a1a1);
+  --color-note: light-dark(#8a8a8a, #8c8c8c);
+  --color-surface: light-dark(#f3f3f3, #1b1b1b);
+  --color-surface-hover: light-dark(#e9e9e9, #262626);
+  --color-pill: light-dark(#f2f2f2, #202020);
+  --color-divider: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.08));
+  --color-hairline: light-dark(#d4d4d4, #3a3a3a);
+  --color-primary: light-dark(#161616, #f3f3f3);
+  --color-on-primary: light-dark(#ffffff, #111111);
+
+  /* Popups (Book a call, Ask AI) sit on the primary color. */
+  --color-popup-muted: light-dark(rgb(255 255 255 / 0.58), rgb(0 0 0 / 0.56));
+  --color-popup-faint: light-dark(rgb(255 255 255 / 0.28), rgb(0 0 0 / 0.28));
+  --color-popup-line: light-dark(rgb(255 255 255 / 0.1), rgb(0 0 0 / 0.1));
+  --color-popup-field: light-dark(rgb(255 255 255 / 0.07), rgb(0 0 0 / 0.05));
+  --color-popup-hover: light-dark(rgb(255 255 255 / 0.12), rgb(0 0 0 / 0.09));
+  --color-popup-shadow: light-dark(rgb(0 0 0 / 0.22), rgb(0 0 0 / 0.55));
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: linear(
+    0, 0.088 4%, 0.28 8%, 0.499 12%, 0.698 16%, 0.853 20%, 0.961 24.5%, 1.026 28.6%,
+    1.057 32.7%, 1.064 36.7%, 1.053 42.9%, 1.03 55%, 1.01 70%, 1
+  );
+}
+
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+
+/* Every clickable thing: shrinks a little while pressed. */
+@utility press {
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  transition: 160ms var(--ease-out);
+  transition-property: scale, color, background-color, text-decoration-color, opacity, filter;
+
+  &:active {
+    scale: 0.97;
+  }
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+  }
+
+  h1,
+  h2,
+  button,
+  input,
+  textarea {
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  ul {
+    list-style: none;
+  }
+
+  img,
+  svg {
+    display: block;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  :root {
+    color-scheme: light dark;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  [data-theme="light"] {
+    color-scheme: light;
+  }
+
+  [data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--color-page);
+    color: var(--color-body);
+    font-family: var(--font-sans);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-heading);
+    outline-offset: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  :active {
+    scale: none !important;
+  }
+}
