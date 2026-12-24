@@ -8,7 +8,7 @@ Appaji Dheeraj's personal portfolio at dheerajbuilds.com. It is one screen with 
 
 - Astro 7, static output, Tailwind CSS 4. No React and no UI framework.
 - Keep it simple: one `.astro` file per part of the page, holding its own markup, styles and script. Prefer what the browser and Astro already do over new code or packages.
-- Identity and links live in `src/profile.ts`. Change them there, not in markup.
+- Identity and links live in `src/profile.ts`. Change them there, not in markup. `public/llms.txt` is plain text, so update it by hand when they change.
 - Colors live in `src/styles/global.css`, each as `light-dark(light, dark)`, and become Tailwind classes such as `text-heading`. The theme is `<html data-theme>`.
 - Use Tailwind classes for layout and type. Use a `<style>` block in the component for animations and states that would make a class list hard to read.
 - Icons are `.svg` files in `src/icons`, imported as components.

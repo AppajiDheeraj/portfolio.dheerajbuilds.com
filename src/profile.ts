@@ -2,9 +2,6 @@
 export const profile = {
   name: "Appaji Dheeraj",
   handle: "AppajiDheeraj",
-  description:
-    "I’m an independent product & brand designer, and I work across web design, web development and AI engineering. " +
-    "I pay close attention to what happens between a click and its result.",
   // Logos are files in src/assets. `inset` adds padding around the mark.
   work: [{ name: "Praxon Informatics", href: "https://www.praxoninfo.com/", logo: "praxon.png", inset: true }],
   upcoming: [{ name: "NatWest Group", href: "https://www.natwestgroup.com/", logo: "natwest-group.png" }],

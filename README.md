@@ -43,7 +43,7 @@ The site's address is `site` in [`src/profile.ts`](src/profile.ts). [`public/rob
 
 ```
 src/
-├── pages/          # home, 404 and llms.txt
+├── pages/          # home, 404 and the booking panel
 ├── layouts/        # the <head> and theme script shared by every page
 ├── components/
 │   ├── Hero        # portrait, name and the two buttons

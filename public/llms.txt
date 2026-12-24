@@ -1,0 +1,33 @@
+# Appaji Dheeraj
+
+> Appaji Dheeraj (@AppajiDheeraj) is an independent product and brand designer who also works on web development and AI engineering, and studies at the National Institute of Technology Karnataka (NITK).
+
+Appaji has shipped work at Praxon Informatics, is an upcoming intern at NatWest Group, and builds with three NITK student clubs: IET, WEC and TEDx. Appaji pays close attention to what happens between a click and its result, and most enjoys getting a rough idea into someone's hands and seeing where they get stuck.
+
+## Profiles
+
+- [Portfolio](https://portfolio.dheerajbuilds.com): the site this file describes
+- [GitHub](https://github.com/AppajiDheeraj): code and open source work
+- [LinkedIn](https://www.linkedin.com/in/appaji-dheeraj/): experience and education
+- [X](https://x.com/AppajiDheeraj): writing and updates, @AppajiDheeraj
+- [Résumé](https://drive.google.com/file/d/1EQpTFYGKiIPlnh5FwUUs2c46Hbr-_EQk/view?usp=sharing): PDF résumé
+
+## Contact
+
+- [Email](mailto:hello@dheerajbuilds.com): hello@dheerajbuilds.com
+- [Book a call](https://cal.com/appajidheeraj): 20-minute project discovery call
+- [Message on X](https://x.com/messages/compose?screen_name=AppajiDheeraj): direct message
+
+## Work
+
+- [Praxon Informatics](https://www.praxoninfo.com/)
+
+## Upcoming
+
+- [NatWest Group](https://www.natwestgroup.com/)
+
+## Optional
+
+- [IET NITK](https://iet.nitk.ac.in/)
+- [WEC NITK](https://webclub.nitk.ac.in/)
+- [TEDx NITK](https://www.ted.com/tedx/events?q=NITK)
