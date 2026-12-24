@@ -11,19 +11,10 @@
     "dev": "astro dev",
     "build": "astro build",
     "typecheck": "astro check",
-    "baseline": "LIVE=1 playwright test --update-snapshots=all",
-    "test": "playwright test",
     "preview": "astro preview"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@playwright/test": "^1.66.1",
-    "@types/node": "^26.6.12",
-    "@types/react": "^19.3.4",
-    "@types/react-dom": "^19.3.0",
-    "agentation": "^3.1.2",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
     "typescript": "^6.0.3"
   },
   "dependencies": {

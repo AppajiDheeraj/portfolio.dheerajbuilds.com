@@ -19,7 +19,3 @@ npm-debug.log*
 
 # local documentation
 /docs/
-
-# checks
-/tests/baseline/
-/test-results/

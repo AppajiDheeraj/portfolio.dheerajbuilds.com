@@ -43,8 +43,6 @@ All optional; see [`.env.example`](.env.example).
 
 | Variable | Purpose |
 | --- | --- |
-| `GOOGLE_SITE_VERIFICATION` | Google Search Console tag |
-| `BING_SITE_VERIFICATION` | Bing Webmaster Tools tag |
 | `WEBMCP_ORIGIN_TRIAL_TOKEN` | Chrome origin trial token for the WebMCP tools |
 
 The site's address is `site` in [`src/profile.ts`](src/profile.ts). [`public/robots.txt`](public/robots.txt) and `askAiPrompt` name it too.

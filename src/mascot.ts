@@ -20,7 +20,7 @@
 
 type Mood = "idle" | "wink" | "think" | "wide" | "happy" | "sleep";
 
-// What each mood does to the face. Values ease toward these every frame.
+// What each mood does to the face. Values ease toward these.
 const MOODS: Record<Mood, { h: number; w: number; left: number; right: number; happy: number; yaw: number; pitch: number }> = {
   idle: { h: 1, w: 1, left: 1, right: 1, happy: 0, yaw: 0, pitch: 0 },
   wink: { h: 1, w: 1, left: 1, right: 0.08, happy: 0, yaw: 0, pitch: 0 },
@@ -43,6 +43,9 @@ const CYCLE: [Mood, number][] = [
 const SLEEP_AFTER = 20_000; // ms without pointer movement
 // Once asleep this long, the loop stops so the page can go idle. Any input wakes it.
 const STOP_AFTER = 60_000;
+// Between looks and blinks only the slow wander is left, under a fifth of a pixel per step at this
+// pace. Drawing it on every frame looks the same and costs over four times as much.
+const CALM_MS = 125;
 const EYE_W = 3.4;
 const EYE_H = 7;
 const SPHERE = 12.5; // radius the eyes ride on
@@ -69,7 +72,7 @@ let cheerUntil = 0;
 let pointer: { x: number; y: number } | null = null;
 let lastMove = performance.now();
 let frame = 0;
-let running = false;
+let calm = 0; // timer for the next frame while calm
 let prev = 0;
 let t = 0; // seconds of animation time
 let cycleIndex = 0;
@@ -121,14 +124,14 @@ const lidAt = () => {
   return p < 0.45 ? 1 - p / 0.45 : (p - 0.45) / 0.55;
 };
 
-const render = () => {
+const render = (yaw = face.yaw, pitch = face.pitch) => {
   const breath = 1 + Math.sin((t / 3.4) * Math.PI * 2) * (face.left < 0.3 ? 0.02 : 0.008);
   body.setAttribute("transform", `scale(${(2 - breath).toFixed(4)} ${breath.toFixed(4)})`);
   [-1, 1].forEach((side, i) => {
-    const az = rad(face.yaw + side * SPLIT);
+    const az = rad(yaw + side * SPLIT);
     const fore = Math.max(0.35, Math.cos(az)); // far eye narrows as the head turns
     const x = SPHERE * Math.sin(az);
-    const y = SPHERE * Math.sin(rad(face.pitch)) - 1;
+    const y = SPHERE * Math.sin(rad(pitch)) - 1;
     const open = (i === 0 ? face.left : face.right) * face.lid * (1 - face.happy * 0.9);
     const w = EYE_W * face.w * fore;
     const h = Math.max(1.1, EYE_H * face.h * open);
@@ -142,37 +145,47 @@ const render = () => {
   });
 };
 
+const stop = () => {
+  cancelAnimationFrame(frame);
+  clearTimeout(calm);
+  frame = calm = 0;
+};
+
 const tick = (now: number) => {
-  frame = requestAnimationFrame(tick);
-  const dt = prev ? Math.min((now - prev) / 1000, 0.064) : 0;
+  const dt = prev ? Math.min((now - prev) / 1000, 0.2) : 0;
+  // A change that starts after a calm step eases in from its first frame instead of jumping.
+  const ease = calm ? Math.min(dt, 1 / 60) : Math.min(dt, 0.064);
+  calm = 0;
   prev = now;
   t += dt;
   if (t >= cycleEnds) {
     cycleIndex = (cycleIndex + 1) % CYCLE.length;
     cycleEnds = t + CYCLE[cycleIndex][1];
   }
-  const m = MOODS[mood(now)];
-  const [gy, gp] = mood(now) === "sleep" ? [0, 0] : gaze();
-  const wanderYaw = wave(t, 11.3, 0.4) * 4 + wave(t, 3.7, 2.1) * 1.2;
-  const wanderPitch = wave(t, 9.1, 1.3) * 3 + wave(t, 4.3, 0.7) * 1;
-  const k = 1 - Math.exp(-dt * 10);
-  const kMood = 1 - Math.exp(-dt * 14);
-  face.yaw += (gy + m.yaw + wanderYaw - face.yaw) * k;
-  face.pitch += (gp + m.pitch + wanderPitch - face.pitch) * k;
-  for (const key of ["h", "w", "left", "right", "happy"] as const) face[key] += (m[key] - face[key]) * kMood;
+  const current = mood(now);
+  const { yaw, pitch, ...shape } = MOODS[current];
+  const [gy, gp] = current === "sleep" ? [0, 0] : gaze();
+  let settled = true;
+  const approach = (key: keyof typeof MOODS.idle, target: number, speed: number, close: number) => {
+    face[key] += (target - face[key]) * (1 - Math.exp(-ease * speed));
+    settled &&= Math.abs(target - face[key]) < close;
+  };
+  approach("yaw", gy + yaw, 10, 0.1);
+  approach("pitch", gp + pitch, 10, 0.1);
+  for (const key of ["h", "w", "left", "right", "happy"] as const) approach(key, shape[key], 14, 0.01);
   face.lid = lidAt();
-  render();
+  render(face.yaw + wave(t, 11.3, 0.4) * 4 + wave(t, 3.7, 2.1) * 1.2, face.pitch + wave(t, 9.1, 1.3) * 3 + wave(t, 4.3, 0.7));
   // Asleep with the eyes shut for long enough: stop until something wakes it.
-  if (now - lastMove > STOP_AFTER && !isOpen() && face.left < 0.15) {
-    cancelAnimationFrame(frame);
-    running = false;
-  }
+  if (now - lastMove > STOP_AFTER && !isOpen() && face.left < 0.15) return stop();
+  if (settled && blinkStart < 0) calm = window.setTimeout(() => (frame = requestAnimationFrame(tick)), CALM_MS);
+  else frame = requestAnimationFrame(tick);
 };
 
 export const wake = () => {
-  if (running || reduce || document.hidden) return;
-  running = true;
-  prev = 0;
+  if ((frame && !calm) || reduce || document.hidden) return;
+  if (!calm) prev = 0;
+  clearTimeout(calm); // `calm` stays set, so the next frame knows what it follows
+  cancelAnimationFrame(frame);
   frame = requestAnimationFrame(tick);
 };
 
@@ -212,8 +225,6 @@ document.addEventListener("focusin", () => {
 });
 // Don't animate in a background tab.
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) {
-    cancelAnimationFrame(frame);
-    running = false;
-  } else wake();
+  if (document.hidden) stop();
+  else wake();
 });

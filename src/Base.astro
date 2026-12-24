@@ -4,7 +4,7 @@ import { profile } from "./profile";
 import "./styles/base.css";
 
 const { title } = Astro.props;
-const { GOOGLE_SITE_VERIFICATION, BING_SITE_VERIFICATION, WEBMCP_ORIGIN_TRIAL_TOKEN } = import.meta.env;
+const { WEBMCP_ORIGIN_TRIAL_TOKEN } = import.meta.env;
 ---
 
 <!doctype html>
@@ -25,8 +25,6 @@ const { GOOGLE_SITE_VERIFICATION, BING_SITE_VERIFICATION, WEBMCP_ORIGIN_TRIAL_TO
     <link rel="alternate" type="text/plain" href={`${profile.site}/llms.txt`} />
     <link rel="icon" href="/icon.svg" sizes="any" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-icon.png" sizes="180x180" type="image/png" />
-    {GOOGLE_SITE_VERIFICATION && <meta name="google-site-verification" content={GOOGLE_SITE_VERIFICATION} />}
-    {BING_SITE_VERIFICATION && <meta name="msvalidate.01" content={BING_SITE_VERIFICATION} />}
     {WEBMCP_ORIGIN_TRIAL_TOKEN && <meta http-equiv="origin-trial" content={WEBMCP_ORIGIN_TRIAL_TOKEN} />}
     <script is:inline>
       // Before first paint, so a saved or system dark theme never flashes light.
@@ -55,5 +53,4 @@ const { GOOGLE_SITE_VERIFICATION, BING_SITE_VERIFICATION, WEBMCP_ORIGIN_TRIAL_TO
   type Host = { modelContext?: ModelContext };
   const modelContext = (document as Host).modelContext ?? (navigator as Host).modelContext;
   if (modelContext) import("./webmcp").then((m) => m.register(modelContext));
-  if (import.meta.env.DEV) import("./agentation");
 </script>

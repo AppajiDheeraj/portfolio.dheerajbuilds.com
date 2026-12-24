@@ -11,12 +11,9 @@ Appaji Dheeraj's personal portfolio at dheerajbuilds.com. It is one screen with 
 - Theme is `<html data-theme>`, set before paint by the inline script in `src/Base.astro`. Read it from the DOM.
 - Fonts: Geist and Caveat through Astro's Fonts API in `astro.config.ts`. Caveat only ships the letters listed there. Swap Geist through the `--font-sans` variable.
 - The booking panel (`src/book.ts`) and Ask AI card (`src/ask.ts`) load on first hover, focus or click. Import their CSS with `?inline`, or Astro puts it in the page's HTML.
-- The home page's HTML, CSS and inline scripts must stay under 14 KB gzipped (the `weight` test).
-- Run with `npm run dev`; check with `npm run typecheck` and `npm test` (needs the recording below).
-
-## Parity checks
-
-`tests/parity.spec.ts` compares the site with a recording in `tests/baseline` (not in git) and mocks Cal.com, so nothing gets booked. `npm run baseline` records https://portfolio.dheerajbuilds.com, so record the Next.js version before this one replaces it. After an intended change, run `npx playwright test --update-snapshots=changed`.
+- The mascot (`src/mascot.ts`) draws every frame only while its face is changing, and 8 times a second otherwise. Nothing on the page may run a constant full-rate loop.
+- The home page's HTML, CSS and inline scripts must stay under 14 KB gzipped.
+- Run with `npm run dev`; check with `npm run typecheck` and `npm run build`.
 
 ## Design bar
 
@@ -51,7 +48,6 @@ Invoke these by name (`/skill` in Claude Code, `$skill` in Codex) at the matchin
 Project servers are in `.mcp.json` (Claude Code) and `.codex/config.toml` (Codex). Keep the two in sync.
 
 - `chrome-devtools`: drive a real Chrome to screenshot, inspect, and check console and performance.
-- `agentation`: receives annotations from the `<Agentation />` toolbar (dev only, bottom-right). When the user says they left feedback, read pending annotations first.
 
 ## Commits
 
