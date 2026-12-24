@@ -1,8 +1,10 @@
 ---
 import { profile } from "../profile";
 
-const { title } = Astro.props;
-const { name, handle, links, school, site, seoDescription: description } = profile;
+const { title, description = profile.seoDescription } = Astro.props;
+const { name, handle, links, school, site } = profile;
+const url = new URL(Astro.url.pathname, site).href;
+const isHome = Astro.url.pathname === "/";
 const [firstName, lastName] = name.split(" ");
 const image = `${site}/portfolio-preview.jpg`;
 const imageAlt = "Illustration of Dheeraj with a red panda and the words “Make it with intention.”";
@@ -21,7 +23,7 @@ const jsonLd = {
     alternateName: [handle, lastName],
     url: site,
     image: `${site}/profile-pic.webp`,
-    description,
+    description: profile.seoDescription,
     jobTitle: profile.role,
     email: `mailto:${links.email}`,
     alumniOf: {
@@ -37,11 +39,11 @@ const jsonLd = {
 };
 ---
 
-<link rel="canonical" href={site} />
-<meta property="og:type" content="profile" />
+<link rel="canonical" href={url} />
+<meta property="og:type" content={isHome ? "profile" : "website"} />
 <meta property="og:title" content={title} />
 <meta property="og:description" content={description} />
-<meta property="og:url" content={site} />
+<meta property="og:url" content={url} />
 <meta property="og:site_name" content={profile.siteName} />
 <meta property="og:locale" content="en_US" />
 <meta property="og:image" content={image} />
@@ -55,4 +57,4 @@ const jsonLd = {
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:site" content={`@${handle}`} />
 <meta name="twitter:creator" content={`@${handle}`} />
-<script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+{isHome && <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}

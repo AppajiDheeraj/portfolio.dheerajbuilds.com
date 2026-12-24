@@ -48,7 +48,7 @@ src/
 ├── components/
 │   ├── Hero        # portrait, name and the two buttons
 │   ├── Bio         # the text, with LogoStack for the logos
-│   ├── BookCall    # booking panel
+│   ├── BookCall    # booking button; loads pages/booking.astro after the page
 │   ├── AskAI       # Ask AI card, with Mascot
 │   ├── Splash      # first-visit intro
 │   └── ...         # Button, HandNote, Seo, ThemeToggle

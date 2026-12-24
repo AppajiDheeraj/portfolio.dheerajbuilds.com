@@ -6,6 +6,21 @@
 /* Words in the scripts that Tailwind mistakes for classes. */
 @source not inline("{ease-out,filter,outline,transform,transition,visible}");
 
+/* Arial (or Roboto on Android) at Geist's width, so lines don't move when Geist arrives. */
+@font-face {
+  font-family: "Geist Fallback";
+  src: local("Arial"), local("Roboto");
+  font-weight: 400;
+  size-adjust: 102%;
+}
+
+@font-face {
+  font-family: "Geist Fallback";
+  src: local("Arial"), local("Roboto");
+  font-weight: 500;
+  size-adjust: 106%;
+}
+
 /* Every color is light-dark(light, dark). */
 @theme {
   --font-*: initial;

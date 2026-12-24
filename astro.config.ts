@@ -7,9 +7,10 @@ const google = fontProviders.google();
 
 export default defineConfig({
   site: profile.site,
+  trailingSlash: "never",
   scopedStyleStrategy: "class",
   compressHTML: true, // keeps the spaces around inline links and icons
-  integrations: [sitemap()],
+  integrations: [sitemap({ filter: (page) => !page.endsWith("/booking") })],
   build: { inlineStylesheets: "always" },
   vite: {
     plugins: [tailwindcss()],
@@ -23,7 +24,8 @@ export default defineConfig({
       weights: ["400 500"],
       styles: ["normal"],
       subsets: ["latin"],
-      fallbacks: ["sans-serif"],
+      fallbacks: ["Geist Fallback", "sans-serif"], // sized in global.css
+      optimizedFallbacks: false,
     },
     {
       provider: google,

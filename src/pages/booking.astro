@@ -1,0 +1,368 @@
+---
+// The panel that grows out of the "Book a call" button. It is a page of its own, without
+// <html>, so BookCall.astro can fetch it after the home page has loaded.
+// Free times and bookings use Cal.com's public API, which needs no key.
+import Check from "../icons/check.svg";
+import Chevron from "../icons/chevron-right.svg";
+import Close from "../icons/close.svg";
+import { profile } from "../profile";
+import styles from "../styles/booking.css?inline";
+
+export const partial = true;
+
+const iconButton =
+  "press grid size-7 flex-none place-items-center rounded-lg text-popup-muted hover:bg-popup-hover hover:text-on-primary disabled:pointer-events-none disabled:opacity-35 pointer-coarse:size-9";
+const submit = "press h-9 rounded-[10px] bg-on-primary text-[13px] font-medium text-primary";
+const textButton = "press inline-block text-on-primary underline decoration-popup-muted underline-offset-3";
+---
+
+<style is:inline set:html={styles}></style>
+
+<div id="book-popup">
+  <div id="book-panel" class="bg-primary text-xs text-on-primary" role="dialog" aria-label="Book a call" tabindex="-1" inert>
+    <div id="book-content" class="p-3.5">
+      <header class="mb-2.5 flex min-h-8 items-center gap-1.5" data-steps="day time details">
+        <button id="book-back" class={iconButton} type="button" aria-label="Back" data-steps="time details">
+          <Chevron class="size-4 rotate-180" />
+        </button>
+        <div class="min-w-0 flex-1">
+          <p id="book-title" class="text-[13px]/4.5 font-medium"></p>
+          <p id="book-subtitle" class="truncate text-popup-muted"></p>
+        </div>
+        <div class="flex gap-0.5">
+          <button id="book-prev" class={iconButton} type="button" aria-label="Previous month" data-steps="day">
+            <Chevron class="size-4 rotate-180" />
+          </button>
+          <button id="book-next" class={iconButton} type="button" aria-label="Next month" data-steps="day">
+            <Chevron class="size-4" />
+          </button>
+          <button class={iconButton} type="button" aria-label="Close" data-close>
+            <Close class="size-4" />
+          </button>
+        </div>
+      </header>
+
+      <section data-steps="day">
+        <div class="mb-1 grid grid-cols-7 text-center text-[11px]/4 text-popup-faint" aria-hidden="true">
+          {[..."MTWTFSS"].map((letter) => <span>{letter}</span>)}
+        </div>
+        <div id="book-days" class="grid grid-cols-7 gap-y-0.5"></div>
+        <p id="book-status" class="mt-2.5 text-popup-muted" aria-live="polite">Loading free times…</p>
+        <p id="book-retry" class="mt-2.5 text-popup-muted" hidden>
+          Couldn’t load times. <button class={textButton} type="button">Retry</button> or
+          <a class={textButton} href={profile.links.call} target="_blank" rel="noopener">open Cal.com</a>
+        </p>
+      </section>
+
+      <section data-steps="time">
+        <div id="book-times" class="-m-0.75 grid max-h-56.5 grid-cols-3 gap-1.5 overflow-y-auto overscroll-contain p-0.75"></div>
+      </section>
+
+      <form id="book-form" class="grid gap-2" data-steps="details">
+        <input class="field h-9" name="name" autocomplete="name" placeholder="Your name" aria-label="Name" required data-focus />
+        <input class="field h-9" name="email" type="email" autocomplete="email" placeholder="Email for the invite" aria-label="Email" required />
+        <textarea class="field block h-21 resize-none py-2.25 leading-4.5" name="notes" placeholder="What should we talk about? (optional)" aria-label="What should we talk about? (optional)"></textarea>
+        <button id="book-submit" class={submit}>Book {profile.booking.minutes}-min call</button>
+        <p id="book-error" role="alert" hidden>
+          <span></span> <a class={textButton} href={profile.links.call} target="_blank" rel="noopener">Finish on Cal.com</a>
+        </p>
+      </form>
+
+      <section class="grid justify-items-center gap-1.5 pt-4.5 pb-1 text-center" data-steps="done">
+        <span class="mb-2 grid size-11 place-items-center rounded-full bg-on-primary text-primary">
+          <Check class="book-check size-5.5" />
+        </span>
+        <p class="text-[13px]/4.5 font-medium">You’re booked</p>
+        <p id="book-summary" class="text-popup-muted"></p>
+        <button class:list={[submit, "mt-3.5 w-30"]} type="button" data-close data-focus>Done</button>
+      </section>
+    </div>
+  </div>
+</div>
+
+<template id="book-day">
+  <button class="day press" type="button" data-focus></button>
+</template>
+
+<template id="book-time">
+  <button
+    class="press h-8 rounded-lg bg-popup-field font-medium hover:bg-popup-hover aria-pressed:bg-on-primary aria-pressed:text-primary"
+    type="button"
+    data-focus></button>
+</template>
+
+<script>
+  import { bookSlot, calLink, getSlots, WINDOW_DAYS, type Slots } from "../cal";
+  import { profile } from "../profile";
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const button = $("book-button");
+  const popup = $("book-popup");
+  const panel = $("book-panel");
+  const content = $("book-content");
+  const daysGrid = $("book-days");
+  const timesGrid = $("book-times");
+  const prevButton = $<HTMLButtonElement>("book-prev");
+  const nextButton = $<HTMLButtonElement>("book-next");
+  const form = $<HTMLFormElement>("book-form");
+  const submitButton = $("book-submit");
+  const errorMessage = $("book-error");
+
+  const STEPS = ["day", "time", "details", "done"];
+  const minutes = `${profile.booking.minutes} min`;
+  const timeZoneName = new Intl.DateTimeFormat([], { timeZoneName: "longGeneric" })
+    .formatToParts()
+    .find((part) => part.type === "timeZoneName").value;
+
+  let step = "day";
+  let month = firstOfMonth(new Date());
+  let day = ""; // "2026-01-31"
+  let slot = ""; // ISO start time
+  let slots: Slots = {};
+  let loading: Promise<void> | null = null;
+
+  // Dates
+
+  function firstOfMonth(date: Date, offset = 0) {
+    return new Date(date.getFullYear(), date.getMonth() + offset, 1);
+  }
+
+  // Swedish dates are written as 2026-01-31, the same way Cal.com keys its days.
+  const toKey = (date: Date) => date.toLocaleDateString("sv-SE");
+  const formatDay = (key: string) =>
+    new Date(`${key}T00:00`).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+  const formatTime = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+  // Steps
+
+  function show(nextStep: string) {
+    const direction = STEPS.indexOf(nextStep) < STEPS.indexOf(step) ? -1 : 1;
+    step = nextStep;
+    for (const element of content.querySelectorAll<HTMLElement>("[data-steps]")) {
+      element.hidden = !element.dataset.steps.split(" ").includes(step);
+    }
+
+    if (step === "day") renderMonth();
+    if (step === "time") renderTimes();
+    if (step === "details") {
+      setTitle("Your details", `${formatDay(day)} · ${formatTime(slot)} · ${minutes}`);
+      errorMessage.hidden = true;
+    }
+    slide(content, direction);
+    focusStep();
+  }
+
+  function setTitle(title: string, subtitle: string) {
+    $("book-title").textContent = title;
+    $("book-subtitle").textContent = subtitle;
+  }
+
+  function slide(element: HTMLElement, direction: number) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    element.animate(
+      { opacity: [0, 1], filter: ["blur(3px)", "none"], translate: [`${direction * 14}px`, "0"] },
+      { duration: 240, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+    );
+  }
+
+  function focusStep() {
+    if (!popup.hasAttribute("data-open")) return;
+    const visible = [...content.querySelectorAll<HTMLElement>("[data-focus]:enabled")].filter((el) => el.offsetParent);
+    const selected = visible.find((el) => el.ariaPressed === "true");
+    (selected ?? visible[0] ?? panel).focus({ preventScroll: true });
+  }
+
+  function addButton(templateId: string, parent: HTMLElement) {
+    const template = $<HTMLTemplateElement>(templateId);
+    const copy = template.content.firstElementChild.cloneNode(true) as HTMLButtonElement;
+    parent.append(copy);
+    return copy;
+  }
+
+  // Step 1: pick a day
+
+  function renderMonth() {
+    const lastDay = new Date();
+    lastDay.setDate(lastDay.getDate() + WINDOW_DAYS);
+    prevButton.disabled = month <= new Date();
+    nextButton.disabled = month >= firstOfMonth(lastDay);
+    setTitle(month.toLocaleDateString([], { month: "long", year: "numeric" }), `${minutes} call`);
+
+    daysGrid.replaceChildren();
+    for (const date = new Date(month); date.getMonth() === month.getMonth(); date.setDate(date.getDate() + 1)) {
+      const key = toKey(date);
+      const dayButton = addButton("book-day", daysGrid);
+      dayButton.textContent = String(date.getDate());
+      dayButton.dataset.day = key;
+      dayButton.ariaLabel = date.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+      dayButton.ariaPressed = String(key === day);
+      if (key === toKey(new Date())) dayButton.ariaCurrent = "date";
+      if (date.getDate() === 1) dayButton.style.gridColumnStart = String(((date.getDay() + 6) % 7) + 1); // weeks start on Monday
+    }
+    enableFreeDays();
+  }
+
+  function enableFreeDays() {
+    for (const dayButton of daysGrid.querySelectorAll("button")) {
+      dayButton.disabled = !slots[dayButton.dataset.day]?.length;
+    }
+  }
+
+  function changeMonth(direction: number) {
+    month = firstOfMonth(month, direction);
+    renderMonth();
+    slide(daysGrid, direction);
+  }
+
+  function loadSlots() {
+    loading ??= fetchSlots();
+  }
+
+  async function fetchSlots() {
+    const status = $("book-status");
+    const retry = $("book-retry");
+    status.hidden = false;
+    retry.hidden = true;
+    try {
+      slots = await getSlots();
+    } catch {
+      loading = null;
+      status.hidden = true;
+      retry.hidden = false;
+      return;
+    }
+    status.textContent = `Times in ${timeZoneName}`;
+    if (step !== "day") return;
+
+    // If this month is full, open on the first month with a free day.
+    const freeDays = Object.keys(slots).filter((key) => slots[key].length);
+    if (freeDays.length && !freeDays.some((key) => key.startsWith(toKey(month).slice(0, 7)))) {
+      month = firstOfMonth(new Date(`${freeDays[0]}T00:00`));
+      renderMonth();
+    }
+    enableFreeDays();
+    if (document.activeElement === panel) focusStep();
+  }
+
+  daysGrid.addEventListener("click", (event) => {
+    const picked = (event.target as HTMLElement).dataset.day;
+    if (!picked) return;
+    if (picked !== day) slot = "";
+    day = picked;
+    show("time");
+  });
+
+  // Arrow keys move between free days.
+  daysGrid.addEventListener("keydown", (event) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const days = [...daysGrid.querySelectorAll("button")];
+    let index = days.indexOf(event.target as HTMLButtonElement) + step;
+    while (days[index]?.disabled) index += step;
+    days[index]?.focus();
+  });
+
+  // Step 2: pick a time
+
+  function renderTimes() {
+    setTitle(formatDay(day), `${minutes} · ${timeZoneName}`);
+    timesGrid.replaceChildren();
+    for (const start of slots[day]) {
+      const timeButton = addButton("book-time", timesGrid);
+      timeButton.textContent = formatTime(start);
+      timeButton.dataset.slot = start;
+      timeButton.ariaPressed = String(start === slot);
+    }
+    timesGrid.toggleAttribute("data-overflow", timesGrid.scrollHeight > timesGrid.clientHeight);
+  }
+
+  timesGrid.addEventListener("click", (event) => {
+    const picked = (event.target as HTMLElement).dataset.slot;
+    if (!picked) return;
+    slot = picked;
+    show("details");
+  });
+
+  // Step 3: enter details and book
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const details = Object.fromEntries(new FormData(form)) as Record<string, string>;
+    const submitLabel = submitButton.textContent;
+    submitButton.textContent = "Booking…";
+    errorMessage.hidden = true;
+    content.inert = true;
+
+    try {
+      await bookSlot(slot, details);
+      $("book-summary").textContent =
+        `${formatDay(day)} at ${formatTime(slot)}. The invite is on its way to ${details.email}.`;
+      show("done");
+    } catch (error) {
+      errorMessage.hidden = false;
+      errorMessage.querySelector("span").textContent = error.message;
+      errorMessage.querySelector("a").href = calLink(slot, details);
+    }
+    content.inert = false;
+    submitButton.textContent = submitLabel;
+    if (step === "done") focusStep();
+  });
+
+  // Open and close
+
+  function setOpen(open: boolean) {
+    if (open && step === "done") {
+      day = slot = "";
+      slots = {};
+      loading = null;
+      show("day");
+    }
+    const hadFocus = panel.contains(document.activeElement);
+    popup.toggleAttribute("data-open", open);
+    button.ariaExpanded = String(open);
+    button.inert = open;
+    panel.inert = !open;
+    if (open) {
+      loadSlots();
+      focusStep();
+    } else if (hadFocus) {
+      button.focus({ preventScroll: true });
+    }
+  }
+
+  function measure() {
+    const set = (name: string, pixels: number) => popup.style.setProperty(name, `${pixels}px`);
+    set("--button-left", button.offsetLeft);
+    set("--button-width", button.offsetWidth);
+    set("--button-height", button.offsetHeight);
+    set("--clip-left", button.offsetLeft - popup.offsetLeft);
+    set("--height", content.offsetHeight);
+  }
+
+  button.addEventListener("pointerenter", loadSlots);
+  button.addEventListener("click", () => setOpen(true));
+  prevButton.addEventListener("click", () => changeMonth(-1));
+  nextButton.addEventListener("click", () => changeMonth(1));
+  $("book-back").addEventListener("click", () => show(step === "details" ? "time" : "day"));
+  $("book-retry").querySelector("button").addEventListener("click", loadSlots);
+  for (const close of panel.querySelectorAll("[data-close]")) close.addEventListener("click", () => setOpen(false));
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !panel.inert) setOpen(false);
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (!panel.inert && !panel.contains(event.target as Node)) setOpen(false);
+  });
+
+  show("day");
+  const observer = new ResizeObserver(measure);
+  for (const element of [button, button.parentElement, content]) observer.observe(element);
+
+  // Clicked before this file arrived? Open now.
+  if (button.ariaBusy === "true") {
+    measure();
+    setOpen(true);
+  }
+  button.ariaBusy = "false";
+</script>

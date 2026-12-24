@@ -1,0 +1,161 @@
+/* The panel that grows out of "Book a call". Loaded with src/pages/booking.astro. */
+
+/* The script measures --button-* and --height. Closed, the panel is clipped to exactly the button. */
+#book-popup {
+  position: absolute;
+  z-index: 20;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: var(--height);
+  filter: drop-shadow(0 18px 28px var(--color-popup-shadow));
+  pointer-events: none;
+
+  @media (width > 860px) {
+    left: max(0px, min(var(--button-left), 100% - 320px));
+    width: min(320px, 100%);
+  }
+}
+
+#book-panel {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  outline: none;
+  visibility: hidden;
+  clip-path: inset(
+    0 calc(100% - var(--clip-left) - var(--button-width)) calc(100% - var(--button-height)) var(--clip-left) round 20px
+  );
+  transition: clip-path 320ms var(--ease-out), visibility 0s 320ms;
+}
+
+#book-content {
+  opacity: 0;
+  filter: blur(6px);
+  scale: 0.96;
+  transform-origin: var(--clip-left) 0;
+  transition: 120ms var(--ease-out);
+  transition-property: opacity, filter, scale;
+}
+
+#book-popup[data-open] {
+  transition: height 320ms var(--ease-drawer);
+
+  #book-panel {
+    visibility: visible;
+    clip-path: inset(0 round 18px);
+    pointer-events: auto;
+    transition: clip-path 420ms var(--ease-drawer), visibility 0s;
+  }
+
+  #book-content {
+    opacity: 1;
+    filter: none;
+    scale: 1;
+    transition-duration: 260ms;
+    transition-delay: 110ms;
+  }
+}
+
+/* While open, the button sits invisibly on top of the panel. */
+#book-button > * {
+  transition: opacity 180ms var(--ease-out);
+}
+
+#book-button[aria-expanded="true"] {
+  background: none;
+
+  > * {
+    opacity: 0;
+  }
+}
+
+#book-panel :focus-visible {
+  outline-color: var(--color-on-primary);
+  outline-offset: 1px;
+}
+
+#book-times {
+  font-variant-numeric: tabular-nums;
+  scrollbar-width: none;
+}
+
+#book-times[data-overflow] {
+  padding-bottom: 20px;
+  mask-image: linear-gradient(to bottom, black calc(100% - 28px), transparent);
+}
+
+.field {
+  width: 100%;
+  padding-inline: 12px;
+  border-radius: 10px;
+  outline: none;
+  background: var(--color-popup-field);
+  box-shadow: inset 0 0 0 1px var(--color-popup-line);
+  font-size: 16px; /* iOS zooms into anything smaller */
+
+  &::placeholder {
+    color: var(--color-popup-muted);
+  }
+
+  &:focus {
+    outline: none;
+    box-shadow: inset 0 0 0 1.5px var(--color-on-primary);
+  }
+
+  @media (width > 860px) and (pointer: fine) {
+    font-size: 13px;
+  }
+}
+
+.day {
+  position: relative;
+  height: 32px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+
+  &:disabled {
+    color: var(--color-popup-faint);
+    pointer-events: none;
+  }
+
+  /* A dot under every day with free times. */
+  &:enabled::after {
+    content: "";
+    position: absolute;
+    bottom: 4px;
+    left: calc(50% - 1.5px);
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.45;
+  }
+
+  &[aria-current] {
+    box-shadow: inset 0 0 0 1px var(--color-popup-line);
+  }
+
+  &[aria-pressed="true"] {
+    background: var(--color-on-primary);
+    color: var(--color-primary);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not([aria-pressed="true"]) {
+      background: var(--color-popup-hover);
+    }
+  }
+}
+
+.book-check {
+  stroke-dasharray: 14;
+  animation: draw 420ms var(--ease-out) 140ms backwards;
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 14;
+  }
+}

@@ -12,9 +12,10 @@ Appaji Dheeraj's personal portfolio at dheerajbuilds.com. It is one screen with 
 - Colors live in `src/styles/global.css`, each as `light-dark(light, dark)`, and become Tailwind classes such as `text-heading`. The theme is `<html data-theme>`.
 - Use Tailwind classes for layout and type. Use a `<style>` block in the component for animations and states that would make a class list hard to read.
 - Icons are `.svg` files in `src/icons`, imported as components.
-- Fonts: Geist and Caveat through Astro's Fonts API in `astro.config.ts`. Caveat only ships the letters listed there.
+- The booking panel is `src/pages/booking.astro`, a page without `<html>` that `BookCall.astro` fetches after the home page loads. Its CSS is in `src/styles/booking.css` because Astro leaves `<style>` blocks out of such pages.
+- Fonts: Geist and Caveat through Astro's Fonts API in `astro.config.ts`. Size text columns in `em`, not `ch`: `ch` changes when the font arrives. Caveat only ships the letters listed there.
 - Comments explain why, never what.
-- The home page's HTML, CSS and inline scripts must stay under 14,000 bytes gzipped: `npm run build && gzip -9c dist/index.html | wc -c`.
+- Every page's HTML, CSS and inline scripts must stay under 14,000 bytes gzipped. For the home page: `npm run build && gzip -9c dist/index.html | wc -c`.
 - Run with `npm run dev`; check with `npm run typecheck` and `npm run build`.
 
 ## Design bar
