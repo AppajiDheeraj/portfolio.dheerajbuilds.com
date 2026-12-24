@@ -29,7 +29,7 @@ const assistants = [
 </button>
 
 <div id="ask-card" popover role="dialog" aria-labelledby="ask-title">
-  <div class="card bg-primary p-4 text-xs text-on-primary">
+  <div class="card overflow-y-auto bg-primary p-4 pb-3 text-xs text-on-primary">
     <h2 id="ask-title" class="text-[13px]/4.5 font-medium">Ask an AI about me</h2>
     <p class="mt-0.5 mb-3 text-pretty text-popup-muted">
       Opens your favorite assistant with a question about me already typed in.
@@ -105,7 +105,8 @@ const assistants = [
     }
   }
 
-  /* A 288×196 card with a round pocket cut out of its corner for the mascot. */
+  /* A 288×196 card with a round pocket cut out of its corner for the mascot.
+     The cut-out fixes its size, so it scrolls when the visitor uses a larger font. */
   .card {
     width: 288px;
     height: 196px;

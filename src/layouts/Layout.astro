@@ -24,8 +24,11 @@ const { title, description = profile.seoDescription } = Astro.props;
     <Font cssVariable="--font-hand" preload={Astro.url.pathname === "/"} />
     {/* Runs before the first paint, so the page never flashes the wrong theme. */}
     <script is:inline>
-      document.documentElement.dataset.theme =
-        localStorage.theme ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      const root = document.documentElement;
+      root.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      try {
+        root.dataset.theme = localStorage.theme ?? root.dataset.theme;
+      } catch {} // Reading localStorage throws when the browser blocks site data.
     </script>
     <slot name="head" />
   </head>
