@@ -1,9 +1,10 @@
 ---
 import { Font } from "astro:assets";
+import Seo from "../components/Seo.astro";
 import { profile } from "../profile";
 import "../styles/global.css";
 
-const { title, description = profile.seoDescription } = Astro.props;
+const { title, description = profile.seoDescription, noindex } = Astro.props;
 ---
 
 <!doctype html>
@@ -21,15 +22,19 @@ const { title, description = profile.seoDescription } = Astro.props;
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-icon.png" />
     <Font cssVariable="--font-sans" preload />
-    <Font cssVariable="--font-hand" preload={Astro.url.pathname === "/"} />
+    {Astro.url.pathname === "/" && <Font cssVariable="--font-hand" preload />}
     {/* Runs before the first paint, so the page never flashes the wrong theme. */}
     <script is:inline>
-      const root = document.documentElement;
-      root.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      function setTheme(theme) {
+        document.documentElement.dataset.theme = theme;
+        for (const meta of document.querySelectorAll("[name=theme-color]")) meta.content = theme === "dark" ? "#0f0f0f" : "#fcfcfc";
+      }
+      setTheme(matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
       try {
-        root.dataset.theme = localStorage.theme ?? root.dataset.theme;
+        if (localStorage.theme) setTheme(localStorage.theme);
       } catch {} // Reading localStorage throws when the browser blocks site data.
     </script>
+    {noindex ? <meta name="robots" content="noindex" /> : <Seo title={title} description={description} />}
     <slot name="head" />
   </head>
   <body>

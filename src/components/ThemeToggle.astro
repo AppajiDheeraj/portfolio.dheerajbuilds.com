@@ -5,7 +5,6 @@ import Sun from "../icons/sun.svg";
 
 <button
   id="theme-toggle"
-  type="button"
   class="press relative grid size-5 flex-none place-items-center rounded-[5px] bg-surface text-heading before:absolute before:-inset-3 hover:bg-surface-hover"
   aria-label="Toggle color theme"
   title="Toggle color theme"
@@ -37,9 +36,11 @@ import Sun from "../icons/sun.svg";
 </style>
 
 <script>
+  declare function setTheme(theme: string): void; // in Layout.astro
+
   document.getElementById("theme-toggle").addEventListener("click", () => {
-    const root = document.documentElement;
-    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-    localStorage.theme = root.dataset.theme;
+    const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    setTheme(theme);
+    localStorage.theme = theme;
   });
 </script>

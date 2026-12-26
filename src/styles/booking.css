@@ -21,7 +21,6 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  outline: none;
   visibility: hidden;
   clip-path: inset(
     0 calc(100% - var(--clip-left) - var(--button-width)) calc(100% - var(--button-height)) var(--clip-left) round 20px
@@ -99,7 +98,6 @@
   }
 
   &:focus {
-    outline: none;
     box-shadow: inset 0 0 0 1.5px var(--color-on-primary);
   }
 
@@ -151,10 +149,10 @@
 
 .book-check {
   stroke-dasharray: 14;
-  animation: draw 420ms var(--ease-out) 140ms backwards;
+  animation: draw-check 420ms var(--ease-out) 140ms backwards;
 }
 
-@keyframes draw {
+@keyframes draw-check {
   from {
     stroke-dashoffset: 14;
   }

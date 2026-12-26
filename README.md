@@ -37,13 +37,13 @@ npm run build
 
 Change your name and links in [`src/profile.ts`](src/profile.ts). Guidance for contributors and coding agents is in [AGENTS.md](AGENTS.md).
 
-The site's address is `site` in [`src/profile.ts`](src/profile.ts). [`public/robots.txt`](public/robots.txt) and `askAiPrompt` name it too.
+The site's address is `site` in [`src/profile.ts`](src/profile.ts). [`public/robots.txt`](public/robots.txt), [`public/llms.txt`](public/llms.txt) and `askAiPrompt` name it too, so change those by hand.
 
 ## Project structure
 
 ```
 src/
-├── pages/          # home, 404 and the booking panel
+├── pages/          # home, blogs, 404 and the booking panel
 ├── layouts/        # the <head> and theme script shared by every page
 ├── components/
 │   ├── Hero        # portrait, name and the two buttons
@@ -51,7 +51,9 @@ src/
 │   ├── BookCall    # booking button; loads pages/booking.astro after the page
 │   ├── AskAI       # Ask AI card, with Mascot
 │   ├── Splash      # first-visit intro
+│   ├── Blog*       # the blog pages: header, contents, pulling to the next one
 │   └── ...         # Button, HandNote, Seo, ThemeToggle
+├── content/blogs/  # one Markdown file per blog
 ├── icons/          # .svg files, imported as components
 ├── styles/         # Tailwind setup and every color
 ├── cal.ts          # the two Cal.com requests
@@ -60,7 +62,6 @@ src/
 
 ## Roadmap
 
-- [x] **Preloader**: a short intro shown on your first visit.
 - [ ] **Work**: case studies for the right-hand column.
 - [ ] **Interactive red panda mascot**: animations that react to your cursor, clicks and idle time.
 

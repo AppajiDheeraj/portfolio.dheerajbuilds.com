@@ -5,11 +5,8 @@ import Layout from "../layouts/Layout.astro";
 import { profile } from "../profile";
 ---
 
-<Layout title="404">
-  <Fragment slot="head">
-    <meta name="robots" content="noindex, follow" />
-    <link rel="preload" href="/404/grass.webp" as="image" />
-  </Fragment>
+<Layout title="404" noindex>
+  <link slot="head" rel="preload" href="/404/grass.webp" as="image" />
 
   <main
     class="relative flex min-h-svh flex-col justify-between overflow-clip px-5 pt-[calc(20px+env(safe-area-inset-top))] desktop:h-dvh desktop:px-7.5 desktop:pt-7.5"
@@ -33,7 +30,7 @@ import { profile } from "../profile";
       <h1 class="title font-medium text-heading">
         <span class="sr-only">404: </span>This page wandered off.
       </h1>
-      <p class="max-w-[26.52em] text-[0.9375rem]/[1.65] tracking-[-0.01em] text-pretty desktop:text-sm/[1.65]">
+      <p class="max-w-[26.52em] text-base/[1.65] tracking-[-0.01em] text-pretty">
         The link may be old, or the page has moved. Everything else is where you left it.
       </p>
     </section>
@@ -53,7 +50,7 @@ import { profile } from "../profile";
       </div>
     </div>
 
-    <div class="grass" aria-hidden="true"></div>
+    <div class="grass"></div>
   </main>
 </Layout>
 

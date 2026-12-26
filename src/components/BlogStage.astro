@@ -1,0 +1,307 @@
+---
+// The open blog is a sheet of paper. Keep scrolling at its end to pull in the next blog,
+// or at its top to pull in the one before. Once it covers the screen, it takes the place of this one without loading a new page.
+import BlogPeek from "./BlogPeek.astro";
+
+const { next, previous } = Astro.props;
+---
+
+<script is:inline>
+  // Only for browsers that open the other blog as a new page (see the end of this file). It is already on screen, so it skips its intro.
+  if (/\/blogs\/./.test(document.referrer)) document.documentElement.dataset.pulled = "";
+</script>
+
+<div id="stage">
+  <div class="track">
+    <main class="sheet"><article><slot /></article></main>
+    <BlogPeek side="next" blog={next} />
+    {previous && <BlogPeek side="previous" blog={previous} />}
+  </div>
+</div>
+
+<style>
+  :global(html) {
+    overscroll-behavior-y: none;
+  }
+
+  :global(html[data-locked]) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+  }
+
+  #stage {
+    --corner: 24px;
+    overflow: clip;
+    background: var(--color-backdrop);
+  }
+
+  @media (width > 860px) {
+    #stage {
+      --corner: 32px;
+    }
+  }
+
+  .track {
+    position: relative;
+    will-change: transform;
+  }
+
+  .sheet {
+    min-height: 100svh;
+    padding-bottom: 192px;
+    border-radius: 0 0 var(--corner) var(--corner);
+    background: var(--color-page);
+    transform-origin: bottom;
+    will-change: transform;
+  }
+
+  article {
+    will-change: opacity;
+  }
+
+  :global([data-leaving] :is(.track, .sheet, article, .peek, .content)) {
+    transition: 650ms var(--ease-drawer);
+    transition-property: transform, opacity;
+  }
+</style>
+
+<script>
+  const root = document.documentElement;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let stage: HTMLElement;
+  const find = (selector: string) => stage.querySelector<HTMLElement>(selector);
+  const findSide = (name: string) => ({
+    link: find(`#${name}`) as HTMLAnchorElement,
+    peek: find(`.${name} .peek`),
+    content: find(`.${name} .content`),
+    meter: find(`.${name} .meter`),
+  });
+  let track: HTMLElement, sheet: HTMLElement, article: HTMLElement;
+  let next: ReturnType<typeof findSide>, previous: typeof next;
+
+  // Above 0 pulls in the next blog, below 0 the previous one.
+  let input = 0; // how far the wheel or finger went
+  let shown = 0; // the same, trailing behind
+  let end = 0; // where the swipe began: 1 at the end of the blog, -1 at the top, 0 in between
+  let leaving = false;
+  let lastFrame = 0; // 0 while nothing moves
+  let timer: ReturnType<typeof setTimeout>; // lets go of the pull, or opens the other blog
+  let openedAt = 0;
+  let unlocking: ReturnType<typeof setTimeout>;
+
+  // Pulling at the top is heavier than at the end, and the further you pull, the less the page moves.
+  const enough = 392;
+  const weigh = (value: number) => value * (value > 0 ? 0.7 : 0.465);
+  const soften = (value: number) => value / (1 + Math.abs(value) / innerHeight);
+  const pixelsLeft = () => stage.getBoundingClientRect().bottom - innerHeight;
+  const findEnd = () => (pixelsLeft() < 2 ? 1 : previous && scrollY < 1 ? -1 : 0);
+
+  // Writes to each element directly. A CSS variable on the stage would restyle both blogs on every frame.
+  function draw() {
+    const pull = soften(weigh(shown));
+    const back = pull < 0;
+    const progress = Math.min(1, Math.abs(pull) / soften(enough));
+    const reveal = Math.min(1, Math.max(0, 1 - pixelsLeft() / 192)); // how much of the gap below the blog is in view
+    const { peek, meter } = back ? previous : next;
+    track.style.transform = `translateY(${-pull}px)`;
+    sheet.style.transform = `scale(${1 - 0.04 * reveal - 0.06 * progress})`;
+    sheet.style.transformOrigin = back ? "50% 50vh" : "";
+    sheet.style.borderTopLeftRadius = sheet.style.borderTopRightRadius = back ? `calc(var(--corner) * ${Math.min(1, progress * 8)})` : "";
+    article.style.opacity = `${1 - 0.75 * progress}`;
+    peek.style.transform = `scale(${0.965 + 0.0175 * progress})`;
+    meter.style.strokeDashoffset = `${69.12 * (1 - progress)}`;
+    meter.style.opacity = `${progress * 50}`; // a round cap would still show as a dot at 0
+    stage.toggleAttribute("data-top", pull < -80);
+  }
+
+  function follow(now: number) {
+    if (leaving) return;
+    shown += (input - shown) * (1 - Math.exp(Math.min(0, lastFrame - now) / 130));
+    if (Math.abs(input - shown) < 0.5) shown = input;
+    lastFrame = shown === input ? 0 : now;
+    draw();
+    if (lastFrame) requestAnimationFrame(follow);
+  }
+
+  function pullTo(value: number) {
+    input = value * end > 0 ? value : 0;
+    if (lastFrame || shown === input) return;
+    lastFrame = performance.now();
+    requestAnimationFrame(follow);
+  }
+
+  function onScroll() {
+    if (leaving) return;
+    stage.toggleAttribute("data-end", pixelsLeft() < 2);
+    if (end !== findEnd()) pullTo((end = 0));
+    draw();
+  }
+
+  // Slides the other blog over the whole screen from wherever it is now, then opens it.
+  function leave(forward: boolean) {
+    const { link, peek, content, meter } = forward ? next : previous;
+    const { top, bottom } = stage.getBoundingClientRect();
+    const up = forward ? soften(weigh(shown)) + 56 : -soften(enough);
+    leaving = true;
+    root.dataset.locked = "";
+    stage.dataset.leaving = link.id;
+    track.style.transform = `translateY(${-up}px)`;
+    sheet.style.transform = `scale(${forward ? 0.79 : 0.83})`;
+    article.style.opacity = "0";
+    meter.style.strokeDashoffset = "0";
+    // The sheet ends a little past the screen, which hides its round corners. Its content makes up for that.
+    peek.style.transform = `translateY(${forward ? up + 69 - bottom : up + 130 + innerHeight - top}px)`;
+    content.style.transform = `translateY(${forward ? 27 : 0}px)`;
+    clearTimeout(timer);
+    timer = setTimeout(() => (location.href = link.href), 660);
+  }
+
+  function leaveIfEnough() {
+    if (Math.abs(weigh(input)) >= enough) leave(input > 0);
+  }
+
+  // The browser may keep this page for the Back button, so it has to look untouched by then.
+  function reset() {
+    clearTimeout(timer);
+    leaving = false;
+    input = shown = end = lastFrame = 0;
+    for (const side of [next, previous]) side?.content.style.removeProperty("transform");
+    delete stage.dataset.leaving;
+    onScroll();
+  }
+
+  // A blog that was just pulled in holds still until the swipe that opened it has died out.
+  function hold() {
+    root.dataset.locked = "";
+    clearTimeout(unlocking);
+    unlocking = setTimeout(unlock, 150);
+  }
+
+  function unlock() {
+    clearTimeout(unlocking);
+    delete root.dataset.locked;
+  }
+
+  const pages: Record<string, Promise<string>> = {};
+  async function load(url: string) {
+    const { pathname } = new URL(url);
+    const html = await (pages[pathname] ??= fetch(pathname).then((response) => response.text()));
+    return new DOMParser().parseFromString(html, "text/html");
+  }
+
+  // The page only comes with the header of the other blogs. This adds their text, and has them ready to open.
+  async function fill({ link, content }: typeof next) {
+    content.append((await load(link.href)).querySelector("article .prose"));
+  }
+
+  // Runs for the first blog, and for every blog that takes its place.
+  function start() {
+    stage = document.getElementById("stage");
+    [track, sheet, article] = [".track", ".sheet", "article"].map(find);
+    next = findSide("next");
+    previous = find("#previous") && findSide("previous");
+    if (calm) return;
+    reset();
+    stage.dataset.ready = "";
+    fill(next);
+    if (previous) fill(previous);
+    next.link.addEventListener("click", (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+      event.preventDefault();
+      if (!leaving) leave(true);
+    });
+  }
+
+  start();
+
+  // Moving between blogs, Back and Forward included, swaps what differs instead of loading a new page.
+  // The browser still does the address and the history. One without this API loads the page.
+  const places: Record<string, number> = {}; // where each blog was left. Safari loses this.
+  window.navigation?.addEventListener("navigate", (event) => {
+    const { url, key } = event.destination;
+    if (!event.canIntercept || event.hashChange || event.navigationType === "reload" || !/^\/blogs\/./.test(new URL(url).pathname)) return;
+    places[navigation.currentEntry.key] = scrollY;
+    event.intercept({
+      scroll: "manual",
+      async handler() {
+        try {
+          const page = await load(url);
+          if (event.signal.aborted) return;
+          const parts = "head :is(title, [rel=canonical], [name=description], [property]), #stage, #contents";
+          const fresh = page.querySelectorAll(parts);
+          document.querySelectorAll(parts).forEach((part, i) => part.replaceWith(fresh[i]));
+          root.dataset.pulled = "";
+          start();
+          scrollTo({ top: places[key] ?? 0, behavior: "instant" });
+          if (event.navigationType === "push") event.scroll(); // to a section, if the link has one
+          dispatchEvent(new Event("scroll")); // BlogContents.astro listens too
+          openedAt = performance.now();
+          // Stays locked in between: letting go for a moment makes Firefox show a frame at the old scroll position.
+          if (event.navigationType === "push") hold();
+          else unlock();
+        } catch {
+          location.reload();
+        }
+      },
+    });
+  });
+
+  if (!calm) {
+    addEventListener("scroll", onScroll);
+    addEventListener("resize", onScroll);
+    addEventListener("pagehide", () => {
+      reset();
+      unlock();
+    });
+
+    // A trackpad keeps scrolling after you lift your fingers. That shows as events which fall behind their own average,
+    // and they don't count. Only a swipe that starts at an end pulls, so a fast flick down the page stops there.
+    let lastWheel = 0;
+    let lastDelta = 0;
+    let average = 0;
+    let coasting = false;
+    addEventListener("wheel", ({ deltaY, ctrlKey, timeStamp }) => {
+      if (ctrlKey || !deltaY) return;
+      const size = Math.abs(deltaY);
+      const isNew = timeStamp - lastWheel > 100 || deltaY * lastDelta < 0 || (coasting && size > average * 1.5 + 4);
+      average = isNew ? size : average + (size - average) * 0.25;
+      const fading = size < average * 0.92;
+      coasting = fading || (coasting && !isNew);
+      lastWheel = timeStamp;
+      lastDelta = deltaY;
+      if (leaving) return;
+      if ("locked" in root.dataset) {
+        if (!isNew && timeStamp < openedAt + 1300) return hold();
+        unlock();
+      }
+      if (isNew) end = findEnd();
+      if (!end || fading) return;
+
+      pullTo((input || shown) + Math.min(140, Math.max(-140, deltaY)));
+      clearTimeout(timer);
+      timer = setTimeout(() => pullTo(0), 900);
+      leaveIfEnough();
+    });
+
+    // The page sticks to the finger, and the other blog opens when you let go.
+    let touchStart = 0;
+    addEventListener("touchstart", ({ touches }) => {
+      if (leaving) return;
+      clearTimeout(timer);
+      end = findEnd();
+      touchStart = touches[0].clientY + shown / 2.75;
+    });
+    addEventListener("touchmove", ({ touches }) => {
+      if (leaving || !end) return;
+      pullTo((touchStart - touches[0].clientY) * 2.75);
+      shown = input;
+      draw();
+    });
+    addEventListener("touchend", () => {
+      if (leaving) return;
+      leaveIfEnough();
+      pullTo(0);
+    });
+    addEventListener("touchcancel", () => pullTo(0));
+  }
+</script>

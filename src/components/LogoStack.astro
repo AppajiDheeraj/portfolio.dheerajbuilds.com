@@ -1,6 +1,5 @@
 ---
 // Tilted logo tiles that fan out on hover, each with a name tooltip.
-import type { ImageMetadata } from "astro";
 import { Image } from "astro:assets";
 
 const { items } = Astro.props;
@@ -14,7 +13,6 @@ const middle = (items.length - 1) / 2;
       <a
         class="tile"
         href={href}
-        aria-label={name}
         target="_blank"
         rel="noopener"
         style={{ "--tilt": `${[-9, 6, -5][i]}deg`, "--spread": `${(i - middle) * 4}px` }}
@@ -29,9 +27,7 @@ const middle = (items.length - 1) / 2;
           quality={75}
           alt=""
         />
-        <span class="tooltip" aria-hidden="true">
-          {name}
-        </span>
+        <span class="tooltip">{name}</span>
       </a>
     ))
   }
@@ -67,7 +63,6 @@ const middle = (items.length - 1) / 2;
     top: -0.1333em;
     left: -0.1333em;
     width: 1.7333em;
-    max-width: none;
     height: 1.7333em;
     border-radius: 0.5333em;
     background: white;
