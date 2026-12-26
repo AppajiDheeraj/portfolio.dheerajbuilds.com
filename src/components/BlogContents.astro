@@ -65,11 +65,11 @@ const sections = headings.filter((heading) => heading.depth === 2);
 </style>
 
 <script>
-  const contents = document.getElementById("contents");
-  const links = [...contents.querySelectorAll<HTMLAnchorElement>(".section")];
-  const headings = links.map((link) => document.getElementById(link.hash.slice(1)));
-
   function update() {
+    // Looked up every time, because another blog can take the place of this one.
+    const contents = document.getElementById("contents");
+    const links = [...contents.querySelectorAll<HTMLAnchorElement>(".section")];
+    const headings = links.map((link) => document.getElementById(link.hash.slice(1)));
     contents.toggleAttribute("data-on", scrollY > 160);
     const current = headings.findLastIndex((heading) => heading.getBoundingClientRect().top < innerHeight / 3);
     links.forEach((link, i) => link.setAttribute("aria-current", `${i === current}`));

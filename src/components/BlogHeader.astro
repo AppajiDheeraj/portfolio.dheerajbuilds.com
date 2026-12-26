@@ -64,10 +64,12 @@ const Title = preview ? "p" : "h1";
 </style>
 
 <script>
-  const button = document.querySelector<HTMLElement>("article .copy");
   let timer: ReturnType<typeof setTimeout>;
 
-  button.addEventListener("click", async () => {
+  // On the document, because another blog can take the place of this one.
+  document.addEventListener("click", async ({ target }) => {
+    const button = (target as Element).closest<HTMLElement>("article .copy");
+    if (!button) return;
     const title = document.querySelector("h1").textContent;
     const text = document.querySelector<HTMLElement>("article .prose").innerText;
     await navigator.clipboard.writeText(`${title}\n\n${text}`);
