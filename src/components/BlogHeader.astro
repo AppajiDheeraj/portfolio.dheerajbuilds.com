@@ -10,7 +10,7 @@ const minutes = Math.ceil(blog.body.split(/\s+/).length / 200);
 const Title = preview ? "p" : "h1";
 ---
 
-<header class="px-6 pt-23 mx-auto max-w-[623px]">
+<header class="px-6 pt-12 mx-auto max-w-[623px]">
   <div class="rise-in flex items-center justify-between text-[16px]/[28.8px] font-medium tracking-[-0.01em] text-faint">
     <a class="press inline-flex items-center gap-2 rounded-[4px] hover:text-body" href="/blogs">
       <ArrowLeft width="16" height="16" />
@@ -37,7 +37,7 @@ const Title = preview ? "p" : "h1";
   {/* Placeholder for the thumbnail. */}
   <div class="rise-in mt-12 h-40 rounded-xl bg-surface" style="--delay: 120ms"></div>
   <div class="rise-in mt-6 border-b border-divider pb-12 text-center" style="--delay: 240ms">
-    <Title class="outline-none text-[24px]/[28.8px] font-medium tracking-[-0.03em] text-balance text-heading">{blog.data.title}</Title>
+    <Title class="text-[24px]/[28.8px] font-medium tracking-[-0.03em] text-balance text-heading">{blog.data.title}</Title>
     <p class="mt-6 text-[16px]/[1.8] tracking-[-0.01em] text-balance">{blog.data.description}</p>
   </div>
 </header>
@@ -64,15 +64,15 @@ const Title = preview ? "p" : "h1";
 </style>
 
 <script>
-  // On the document, because another blog can take the place of this one.
-  document.addEventListener("click", async (event) => {
-    const button = (event.target as Element).closest<HTMLElement>("article .copy");
-    if (!button) return;
+  const button = document.querySelector<HTMLElement>("article .copy");
+  let timer: ReturnType<typeof setTimeout>;
+
+  button.addEventListener("click", async () => {
     const title = document.querySelector("h1").textContent;
     const text = document.querySelector<HTMLElement>("article .prose").innerText;
     await navigator.clipboard.writeText(`${title}\n\n${text}`);
     button.dataset.copied = "";
-    clearTimeout(Number(button.dataset.reset));
-    button.dataset.reset = `${window.setTimeout(() => delete button.dataset.copied, 2000)}`;
+    clearTimeout(timer);
+    timer = setTimeout(() => delete button.dataset.copied, 2000);
   });
 </script>

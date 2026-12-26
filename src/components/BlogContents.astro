@@ -51,7 +51,7 @@ const sections = headings.filter((heading) => heading.depth === 2);
     transition: color 150ms;
   }
 
-  .section[aria-current] {
+  .section[aria-current="true"] {
     color: var(--color-heading);
     font-weight: 500;
   }
@@ -65,16 +65,16 @@ const sections = headings.filter((heading) => heading.depth === 2);
 </style>
 
 <script>
+  const contents = document.getElementById("contents");
+  const links = [...contents.querySelectorAll<HTMLAnchorElement>(".section")];
+  const headings = links.map((link) => document.getElementById(link.hash.slice(1)));
+
   function update() {
-    // Looked up every time, because another blog can take the place of this one.
-    const contents = document.getElementById("contents");
-    const links = [...contents.querySelectorAll<HTMLAnchorElement>(".section")];
-    const headings = links.map((link) => document.getElementById(link.hash.slice(1)));
     contents.toggleAttribute("data-on", scrollY > 160);
     const current = headings.findLastIndex((heading) => heading.getBoundingClientRect().top < innerHeight / 3);
-    links.forEach((link, i) => (i === current ? link.setAttribute("aria-current", "true") : link.removeAttribute("aria-current")));
+    links.forEach((link, i) => link.setAttribute("aria-current", `${i === current}`));
   }
 
   update();
-  addEventListener("scroll", update, { passive: true });
+  addEventListener("scroll", update);
 </script>

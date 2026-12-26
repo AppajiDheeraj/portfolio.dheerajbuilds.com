@@ -10,9 +10,8 @@ const blogs = defineCollection({
     description: z.string(), // the intro under the title
     section: z.string(), // the heading it sits under in the list
     order: z.number(),
-    // Its tiles on the wheel. The first one also stands for the blog everywhere else.
-    // `icon` is a file in src/icons/blogs, `color` a color at the end of src/styles/global.css.
-    tiles: z.array(z.object({ icon: z.string(), color: z.string() })).min(1),
+    icon: z.string(), // a file in src/icons/blogs
+    color: z.string(), // a color at the end of src/styles/global.css
   }),
 });
 

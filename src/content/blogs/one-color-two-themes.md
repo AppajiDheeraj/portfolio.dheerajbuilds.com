@@ -4,10 +4,8 @@ summary: Dark mode with light-dark()
 description: Dark mode often means a second copy of every color. CSS can keep both values on one line instead.
 section: Design
 order: 2
-tiles:
-  - { icon: contrast, color: violet }
-  - { icon: swatches, color: pink }
-  - { icon: switch, color: red }
+icon: contrast
+color: violet
 ---
 
 ## Both values in one place

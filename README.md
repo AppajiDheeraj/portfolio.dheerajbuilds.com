@@ -51,7 +51,7 @@ src/
 │   ├── BookCall    # booking button; loads pages/booking.astro after the page
 │   ├── AskAI       # Ask AI card, with Mascot
 │   ├── Splash      # first-visit intro
-│   ├── Blog*       # the blog pages: wheel, mascot, contents, pulling to the next one
+│   ├── Blog*       # the blog pages: header, contents, pulling to the next one
 │   └── ...         # Button, HandNote, Seo, ThemeToggle
 ├── content/blogs/  # one Markdown file per blog
 ├── icons/          # .svg files, imported as components

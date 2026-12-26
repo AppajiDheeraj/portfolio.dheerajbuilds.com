@@ -4,10 +4,8 @@ summary: Why the first round trip matters
 description: Every page on this site stays under 14,000 bytes, compressed. Here is where that number comes from, and what it takes to keep it.
 section: Building
 order: 1
-tiles:
-  - { icon: box, color: orange }
-  - { icon: trip, color: blue }
-  - { icon: timer, color: green }
+icon: box
+color: orange
 ---
 
 ## Where the number comes from

@@ -1,19 +1,36 @@
 ---
 // The open blog is a sheet of paper. Keep scrolling at its end to pull in the next blog,
-// or at its top to pull in the one before.
-import { render } from "astro:content";
+// or at its top to pull in the one before. The slide ends in a normal page load that looks the same as its last frame.
 import BlogPeek from "./BlogPeek.astro";
 
 const { next, previous } = Astro.props;
-const { Content: Next } = await render(next);
-const Previous = previous && (await render(previous)).Content;
 ---
+
+<script is:inline>
+  // Coming from another blog, this one is already on screen: it skips its intro,
+  // and holds still until the swipe that opened it has died out.
+  if (/\/blogs\/./.test(document.referrer)) {
+    const { dataset } = document.documentElement;
+    const unlock = () => delete dataset.locked;
+    let quiet = setTimeout(unlock, 150);
+    let last = Infinity;
+    dataset.pulled = dataset.locked = "";
+    setTimeout(unlock, 1300);
+    addEventListener("wheel", ({ deltaY }) => {
+      const size = Math.abs(deltaY);
+      clearTimeout(quiet);
+      if (size > last * 1.5 + 4) unlock(); // a new swipe
+      else quiet = setTimeout(unlock, 150);
+      last = size;
+    });
+  }
+</script>
 
 <div id="stage">
   <div class="track">
     <main class="sheet"><article><slot /></article></main>
-    <BlogPeek side="next" blog={next}><Next /></BlogPeek>
-    {previous && <BlogPeek side="previous" blog={previous}><Previous /></BlogPeek>}
+    <BlogPeek side="next" blog={next} />
+    {previous && <BlogPeek side="previous" blog={previous} />}
   </div>
 </div>
 
@@ -22,7 +39,6 @@ const Previous = previous && (await render(previous)).Content;
     overscroll-behavior-y: none;
   }
 
-  /* Holds the page still while another blog slides in, and until the swipe that opened it has died out. */
   :global(html[data-locked]) {
     overflow: hidden;
     scrollbar-gutter: stable;
@@ -66,55 +82,43 @@ const Previous = previous && (await render(previous)).Content;
 
 <script>
   const stage = document.getElementById("stage");
-  const root = document.documentElement;
-  const enough = 392; // how far to pull before the other blog opens
-  const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
-
-  // Everything that moves is written to directly. A CSS variable on the stage would restyle both blogs on every frame.
   const find = (selector: string) => stage.querySelector<HTMLElement>(selector);
-  const findSide = (name: string) => {
-    const link = find(`#${name}`) as HTMLAnchorElement;
-    return link && { link, peek: find(`.${name} .peek`), content: find(`.${name} .content`), meter: find(`.${name} .meter`) };
-  };
-  const findParts = () => ({
-    track: find(".track"),
-    sheet: find(".sheet"),
-    article: find("article"),
-    next: findSide("next"),
-    previous: findSide("previous"),
+  const findSide = (name: string) => ({
+    link: find(`#${name}`) as HTMLAnchorElement,
+    peek: find(`.${name} .peek`),
+    content: find(`.${name} .content`),
+    meter: find(`.${name} .meter`),
   });
-  let parts = findParts();
+  const [track, sheet, article] = [".track", ".sheet", "article"].map(find);
+  const next = findSide("next");
+  const previous = find("#previous") && findSide("previous");
 
   // Above 0 pulls in the next blog, below 0 the previous one.
   let input = 0; // how far the wheel or finger went
-  let pull = 0; // how far the page has moved, which trails behind
+  let shown = 0; // the same, trailing behind
   let end = 0; // where the swipe began: 1 at the end of the blog, -1 at the top, 0 in between
-  let reveal = 0; // how much of the gap below the blog is in view
   let leaving = false;
-  let visit = 0;
-  let lastFrame = 0;
-  let letGo: ReturnType<typeof setTimeout>;
-  let unlocking: ReturnType<typeof setTimeout>;
+  let lastFrame = 0; // 0 while nothing moves
+  let timer: ReturnType<typeof setTimeout>; // lets go of the pull, or opens the other blog
 
   // Pulling at the top is heavier than at the end, and the further you pull, the less the page moves.
-  const weight = (value: number) => (value > 0 ? 0.7 : 0.465);
+  const enough = 392;
+  const weigh = (value: number) => value * (value > 0 ? 0.7 : 0.465);
   const soften = (value: number) => value / (1 + Math.abs(value) / innerHeight);
-  const goal = () => soften(input * weight(input));
-  const inputFor = (pull: number) => pull / (1 - Math.abs(pull) / innerHeight) / weight(pull);
-
   const pixelsLeft = () => stage.getBoundingClientRect().bottom - innerHeight;
-  const findEnd = () => (pixelsLeft() < 2 ? 1 : parts.previous && scrollY < 1 ? -1 : 0);
+  const findEnd = () => (pixelsLeft() < 2 ? 1 : previous && scrollY < 1 ? -1 : 0);
 
+  // Writes to each element directly. A CSS variable on the stage would restyle both blogs on every frame.
   function draw() {
-    const { track, sheet, article, next, previous } = parts;
+    const pull = soften(weigh(shown));
     const back = pull < 0;
     const progress = Math.min(1, Math.abs(pull) / soften(enough));
+    const reveal = Math.min(1, Math.max(0, 1 - pixelsLeft() / 192)); // how much of the gap below the blog is in view
     const { peek, meter } = back ? previous : next;
-    const corner = back ? `calc(var(--corner) * ${Math.min(1, progress * 8)})` : "";
     track.style.transform = `translateY(${-pull}px)`;
     sheet.style.transform = `scale(${1 - 0.04 * reveal - 0.06 * progress})`;
     sheet.style.transformOrigin = back ? "50% 50vh" : "";
-    sheet.style.borderTopLeftRadius = sheet.style.borderTopRightRadius = corner;
+    sheet.style.borderTopLeftRadius = sheet.style.borderTopRightRadius = back ? `calc(var(--corner) * ${Math.min(1, progress * 8)})` : "";
     article.style.opacity = `${1 - 0.75 * progress}`;
     peek.style.transform = `scale(${0.965 + 0.0175 * progress})`;
     meter.style.strokeDashoffset = `${69.12 * (1 - progress)}`;
@@ -124,148 +128,76 @@ const Previous = previous && (await render(previous)).Content;
 
   function follow(now: number) {
     if (leaving) return;
-    const to = goal();
-    pull += (to - pull) * (1 - Math.exp(-clamp(now - lastFrame, 0, 50) / 130));
-    lastFrame = now;
-    if (Math.abs(to - pull) < 0.3) pull = to;
+    shown += (input - shown) * (1 - Math.exp(Math.min(0, lastFrame - now) / 130));
+    if (Math.abs(input - shown) < 0.5) shown = input;
+    lastFrame = shown === input ? 0 : now;
     draw();
-    if (pull === to) lastFrame = 0;
-    else requestAnimationFrame(follow);
+    if (lastFrame) requestAnimationFrame(follow);
   }
 
   function pullTo(value: number) {
-    if (leaving) return;
     input = value * end > 0 ? value : 0;
-    if (lastFrame || pull === goal()) return;
+    if (lastFrame || shown === input) return;
     lastFrame = performance.now();
     requestAnimationFrame(follow);
   }
 
   function onScroll() {
     if (leaving) return;
-    const left = pixelsLeft();
-    reveal = clamp(1 - left / 192, 0, 1);
-    stage.toggleAttribute("data-end", left < 2);
-    if (end && end !== findEnd()) {
-      end = 0;
-      pullTo(0);
-    }
-    if (reveal || parts.sheet.style.transform) draw();
+    stage.toggleAttribute("data-end", pixelsLeft() < 2);
+    if (end !== findEnd()) pullTo((end = 0));
+    draw();
   }
 
-  // The title of the previous blog peeks out just above the edge of its sheet.
-  function placePrevious() {
-    const { peek, content } = parts.previous;
-    const title = content.querySelector<HTMLElement>("header p");
-    content.style.transform = `translateY(${peek.offsetHeight - title.offsetTop - title.offsetHeight - 20}px)`;
-  }
-
-  function startSwipe() {
-    end = findEnd();
-    if (end < 0 && !pull) placePrevious();
-  }
-
-  function unlock() {
-    clearTimeout(unlocking);
-    delete root.dataset.locked;
-  }
-
-  const pages = new Map<string, Promise<string>>();
-  function load(url: string) {
-    if (!pages.has(url)) {
-      const page = fetch(url).then((response) => (response.ok ? response.text() : ""));
-      pages.set(url, page.catch(() => ""));
-    }
-    return pages.get(url);
-  }
-
-  function loadNeighbours() {
-    load(parts.next.link.href);
-    if (parts.previous) load(parts.previous.link.href);
-  }
-
-  const parse = (html: string) => html && new DOMParser().parseFromString(html, "text/html");
-
-  // Puts another blog in place of this one, without loading a new page.
-  function show(page: Document) {
-    root.dataset.pulled = ""; // it is already on screen, so it skips its intro
-    stage.replaceChildren(...page.getElementById("stage").childNodes);
-    stage.style.minHeight = "";
-    document.getElementById("contents").replaceWith(page.getElementById("contents"));
-    document.title = page.title;
-    parts = findParts();
-    reset();
-    loadNeighbours();
-  }
-
-  function reset() {
-    leaving = false;
-    input = pull = end = lastFrame = 0;
-    delete stage.dataset.leaving;
-    dispatchEvent(new Event("scroll")); // BlogContents.astro listens too
-  }
-
-  // Slides the other blog over the whole screen from wherever it is now, then switches to it.
-  async function leave(side: typeof parts.next) {
-    if (leaving) return;
+  // Slides the other blog over the whole screen from wherever it is now, then opens it.
+  function leave(forward: boolean) {
+    const { link, peek, content, meter } = forward ? next : previous;
+    const { top, bottom } = stage.getBoundingClientRect();
+    const up = forward ? soften(weigh(shown)) + 56 : -soften(enough);
     leaving = true;
-    clearTimeout(letGo);
-    root.dataset.locked = "";
-    const { track, sheet, article, next } = parts;
-    const { link, peek, content, meter } = side;
-    const { href } = link;
-    const id = ++visit;
-    const box = stage.getBoundingClientRect();
-    const up = side === next ? pull + 56 : -soften(enough);
-
+    document.documentElement.dataset.locked = "";
     stage.dataset.leaving = link.id;
     track.style.transform = `translateY(${-up}px)`;
-    sheet.style.transform = `scale(${side === next ? 0.79 : 0.83})`;
+    sheet.style.transform = `scale(${forward ? 0.79 : 0.83})`;
     article.style.opacity = "0";
     meter.style.strokeDashoffset = "0";
     // The sheet ends a little past the screen, which hides its round corners. Its content makes up for that.
-    peek.style.transform = `translateY(${side === next ? up - 27 - (box.bottom - 96) : innerHeight + 34 + up - (box.top - 96)}px)`;
-    content.style.transform = `translateY(${side === next ? 27 : 0}px)`;
-
-    // Parsed during the slide, so the switch itself has less to do.
-    const [page] = await Promise.all([load(href).then(parse), new Promise((done) => setTimeout(done, 660))]);
-    if (id !== visit) return;
-    if (!page) return void (location.href = href);
-    history.pushState(null, "", href);
-    path = location.pathname;
-    scrollTo({ top: 0, behavior: "instant" });
-    show(page);
-    unlocking = setTimeout(unlock, 120);
-    const title = find("h1");
-    title.tabIndex = -1;
-    title.focus({ preventScroll: true });
+    peek.style.transform = `translateY(${forward ? up + 69 - bottom : up + 130 + innerHeight - top}px)`;
+    content.style.transform = `translateY(${forward ? 27 : 0}px)`;
+    clearTimeout(timer);
+    timer = setTimeout(() => (location.href = link.href), 660);
   }
 
-  // Back and Forward. The browser puts the scroll position back by itself.
-  // The page stays tall until the blog has loaded, or a shorter one on screen would cut that position off.
-  let path = location.pathname;
-  async function onHistory() {
-    if (location.pathname === path) return;
-    path = location.pathname;
-    const id = ++visit;
-    stage.style.minHeight = "100000px";
-    const page = parse(await load(location.origin + path));
-    if (id !== visit) return;
-    if (!page) return location.reload();
-    unlock();
-    show(page);
+  function leaveIfEnough() {
+    if (Math.abs(weigh(input)) >= enough) leave(input > 0);
+  }
+
+  // The browser may keep this page for the Back button, so it has to look untouched by then.
+  function reset() {
+    clearTimeout(timer);
+    leaving = false;
+    input = shown = end = lastFrame = 0;
+    for (const side of [next, previous]) side?.content.style.removeProperty("transform");
+    delete stage.dataset.leaving;
+    delete document.documentElement.dataset.locked;
+    onScroll();
+  }
+
+  // The page only comes with the header of the other blogs. This adds their text, and has them ready to open.
+  async function fill({ link, content }: typeof next) {
+    const html = await (await fetch(link.href)).text();
+    const page = new DOMParser().parseFromString(html, "text/html");
+    content.append(page.querySelector("article .prose"));
   }
 
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
     onScroll();
     stage.dataset.ready = "";
-    loadNeighbours();
-    addEventListener("scroll", onScroll, { passive: true });
+    fill(next);
+    if (previous) fill(previous);
+    addEventListener("scroll", onScroll);
     addEventListener("resize", onScroll);
-    addEventListener("popstate", onHistory);
-    addEventListener("pageshow", (event) => {
-      if (event.persisted && leaving) location.reload(); // it was kept as it looked at the end of the slide
-    });
+    addEventListener("pagehide", reset);
 
     // A trackpad keeps scrolling after you lift your fingers. That shows as events which fall behind their own average,
     // and they don't count. Only a swipe that starts at an end pulls, so a fast flick down the page stops there.
@@ -273,84 +205,49 @@ const Previous = previous && (await render(previous)).Content;
     let lastDelta = 0;
     let average = 0;
     let coasting = false;
-    // After a blog opens, the page holds still for as long as the swipe keeps getting weaker. A mouse wheel never does.
-    let weakest = 0;
-    let weakestAt = 0;
-    addEventListener(
-      "wheel",
-      ({ deltaY, ctrlKey, timeStamp }) => {
-        if (ctrlKey || !deltaY) return;
-        const size = Math.abs(deltaY);
-        const isNew =
-          timeStamp - lastWheel > 100 || deltaY * lastDelta < 0 || (coasting && size > average * 1.5 + 4);
-        lastWheel = timeStamp;
-        lastDelta = deltaY;
-        if (isNew) {
-          average = size;
-          coasting = false;
-        }
-        average += (size - average) * 0.25;
-        if (size < average * 0.92) coasting = true;
-        if (isNew || size < weakest) {
-          weakest = size;
-          weakestAt = timeStamp;
-        }
-        if (leaving) return;
+    addEventListener("wheel", ({ deltaY, ctrlKey, timeStamp }) => {
+      if (ctrlKey || !deltaY || leaving) return;
+      const size = Math.abs(deltaY);
+      const isNew = timeStamp - lastWheel > 100 || deltaY * lastDelta < 0 || (coasting && size > average * 1.5 + 4);
+      average = isNew ? size : average + (size - average) * 0.25;
+      const fading = size < average * 0.92;
+      coasting = fading || (coasting && !isNew);
+      lastWheel = timeStamp;
+      lastDelta = deltaY;
+      if (isNew && !("locked" in document.documentElement.dataset)) end = findEnd();
+      if (!end || fading) return;
 
-        if ("locked" in root.dataset) {
-          clearTimeout(unlocking);
-          if (isNew || timeStamp - weakestAt > 1300) unlock();
-          else unlocking = setTimeout(unlock, 120);
-        }
-        if (isNew) startSwipe();
-        if (!end || size < average * 0.92) return;
-
-        clearTimeout(letGo);
-        letGo = setTimeout(() => pullTo(0), 900);
-        pullTo((input || inputFor(pull)) + clamp(deltaY, -140, 140));
-        weakest = size;
-        weakestAt = timeStamp;
-        leaveIfEnough();
-      },
-      { passive: true },
-    );
+      pullTo((input || shown) + Math.min(140, Math.max(-140, deltaY)));
+      clearTimeout(timer);
+      timer = setTimeout(() => pullTo(0), 900);
+      leaveIfEnough();
+    });
 
     // The page sticks to the finger, and the other blog opens when you let go.
     let touchStart = 0;
-    addEventListener(
-      "touchstart",
-      ({ touches }) => {
-        clearTimeout(letGo);
-        startSwipe();
-        touchStart = touches[0].clientY + inputFor(pull) / 2.75;
-      },
-      { passive: true },
-    );
-    addEventListener(
-      "touchmove",
-      ({ touches }) => {
-        if (leaving || !end) return;
-        pullTo((touchStart - touches[0].clientY) * 2.75);
-        pull = goal();
-        draw();
-      },
-      { passive: true },
-    );
+    addEventListener("touchstart", ({ touches }) => {
+      if (leaving) return;
+      clearTimeout(timer);
+      end = findEnd();
+      touchStart = touches[0].clientY + shown / 2.75;
+    });
+    addEventListener("touchmove", ({ touches }) => {
+      if (leaving || !end) return;
+      pullTo((touchStart - touches[0].clientY) * 2.75);
+      shown = input;
+      draw();
+    });
     addEventListener("touchend", () => {
+      if (leaving) return;
       leaveIfEnough();
-      pullTo(0); // does nothing when leaving
+      pullTo(0);
     });
     addEventListener("touchcancel", () => pullTo(0));
 
-    stage.addEventListener("click", (event) => {
-      const link = (event.target as Element).closest("#next");
-      if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    next.link.addEventListener("click", (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey) return;
       event.preventDefault();
-      leave(parts.next);
+      if (!leaving) leave(true);
     });
-  }
-
-  function leaveIfEnough() {
-    if (Math.abs(input) * weight(input) >= enough) leave(input > 0 ? parts.next : parts.previous);
   }
 </script>

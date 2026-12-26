@@ -1,33 +1,31 @@
 ---
 // The blog after (or before) the one on screen: a sheet that peeks in, and a pill with its name in the gap.
-// BlogStage.astro moves both.
+// BlogStage.astro moves both, and adds the text under the header.
 import ArrowDown from "../icons/arrow-down.svg";
 import BlogHeader from "./BlogHeader.astro";
 import BlogIcon from "./BlogIcon.astro";
 
 const { blog, side } = Astro.props; // side: "next" or "previous"
-const { icon, color } = blog.data.tiles[0];
-const body = await Astro.slots.render("default");
+const { icon, color, title } = blog.data;
 ---
 
 <div class:list={["side", side]} inert={side === "previous"}>
-  <a id={side} class="absolute inset-0 z-10 flex justify-center outline-none" href={`/blogs/${blog.id}`} rel={side === "next" ? "next" : "prev"}>
-    <span class="pill press" style={`--accent: var(--color-${color})`}>
-      <span class="badge">
+  <a id={side} class="absolute inset-0 z-10 flex justify-center pt-7 outline-none" href={`/blogs/${blog.id}`} rel={side === "next" ? "next" : "prev"}>
+    <span
+      class="pill press flex h-10 max-w-[calc(100%-48px)] items-center gap-2.5 rounded-full bg-primary pr-[17px] pl-1.5 text-[18px] font-medium tracking-[-0.01em] whitespace-nowrap text-on-primary"
+      style={`--accent: var(--color-${color})`}
+    >
+      <span class="badge relative grid size-7 flex-none place-items-center rounded-full">
         <BlogIcon name={icon} width="16" height="16" />
         <svg class="meter" viewBox="0 0 24 24" width="34" height="34"><circle cx="12" cy="12" r="11"></circle></svg>
       </span>
       <span class="sr-only">{side === "next" ? "Next:" : "Previous:"}</span>
-      <span class="truncate">{blog.data.title}</span>
-      <ArrowDown class:list={["text-faint", { "rotate-180": side === "previous" }]} width="17" height="17" />
+      <span class="truncate">{title}</span>
+      <ArrowDown class:list={["flex-none text-faint", { "rotate-180": side === "previous" }]} width="17" height="17" />
     </span>
   </a>
   <div class="peek" inert>
-    <div class="content">
-      <BlogHeader blog={blog} preview />
-      {/* The same headings can be on this page for real, so the copies lose their ids. */}
-      <div class="prose" set:html={body.replaceAll(/ id="[^"]*"/g, "")} />
-    </div>
+    <div class="content"><BlogHeader blog={blog} preview /></div>
   </div>
 </div>
 
@@ -41,26 +39,6 @@ const body = await Astro.slots.render("default");
     position: absolute;
     inset: auto 0 100%;
     height: 96px;
-  }
-
-  a {
-    padding-top: 28px;
-  }
-
-  .pill {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    max-width: calc(100% - 48px);
-    height: 40px;
-    padding: 0 17px 0 6px;
-    border-radius: 999px;
-    background: var(--color-primary);
-    color: var(--color-on-primary);
-    font-size: 18px;
-    font-weight: 500;
-    letter-spacing: -0.01em;
-    white-space: nowrap;
   }
 
   /* Hidden until you reach the end of the blog, or pull far enough at its top. */
@@ -101,18 +79,7 @@ const body = await Astro.slots.render("default");
     outline-offset: 3px;
   }
 
-  .badge,
-  .pill > :global(svg) {
-    flex: none;
-  }
-
   .badge {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 999px;
     background: color-mix(in srgb, var(--accent) 35%, white);
     color: var(--accent);
   }
@@ -149,17 +116,26 @@ const body = await Astro.slots.render("default");
     transform-origin: bottom;
   }
 
-  /* Starts at the thumbnail, 48px below the edge. The row above it only fades in when this blog opens. */
-  .next .content {
-    transform: translateY(-121px);
+  .content {
+    height: 100%;
   }
 
-  .next .content :global(header > :first-child) {
+  /* The thumbnail sits 48px from the edge. It is 125px to 285px from the top of the header. */
+  .next .content {
+    transform: translateY(-77px);
+  }
+
+  .previous .content {
+    transform: translateY(calc(100% - 285px - 48px));
+  }
+
+  /* The pill already says the title, so everything but the thumbnail only fades in when this blog opens. */
+  .content :global(:is(header > :not(:nth-child(2)), .prose)) {
     opacity: 0;
     transition: opacity 400ms var(--ease-out);
   }
 
-  :global([data-leaving="next"]) .next .content :global(header > :first-child) {
+  :global([data-leaving]) .content :global(:is(header > *, .prose)) {
     opacity: 1;
   }
 
