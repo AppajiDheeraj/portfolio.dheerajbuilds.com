@@ -5,12 +5,12 @@ import Check from "../icons/check.svg";
 import Copy from "../icons/copy.svg";
 import Stopwatch from "../icons/stopwatch.svg";
 
-const { blog, preview = false } = Astro.props;
+const { blog, preview } = Astro.props;
 const minutes = Math.ceil(blog.body.split(/\s+/).length / 200);
 const Title = preview ? "p" : "h1";
 ---
 
-<header class="px-6 pt-23 tablet:mx-auto tablet:max-w-[623px]">
+<header class="px-6 pt-23 mx-auto max-w-[623px]">
   <div class="rise-in flex items-center justify-between text-[16px]/[28.8px] font-medium tracking-[-0.04em] text-faint">
     <a class="press inline-flex items-center gap-2 rounded-[4px] hover:text-body" href="/blogs">
       <ArrowLeft width="16" height="16" />
@@ -22,7 +22,7 @@ const Title = preview ? "p" : "h1";
       <button type="button" class="copy press flex items-center gap-2 rounded-[4px] hover:text-body">
         <span class="swap">
           <Copy class="before" width="16" height="16" />
-          <span class="after grid size-4 place-items-center rounded-full bg-green text-[white]">
+          <span class="after grid size-4 place-items-center rounded-full bg-green text-white">
             <Check width="11" height="11" stroke-width="2.5" />
           </span>
         </span>

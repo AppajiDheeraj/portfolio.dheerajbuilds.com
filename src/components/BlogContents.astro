@@ -8,7 +8,7 @@ const sections = headings.filter((heading) => heading.depth === 2);
 
 <nav id="contents" class="contents" aria-label="Sections">
   <a class="mb-3 flex items-center gap-2 font-medium text-faint hover:text-body" href="/blogs"><ArrowLeft width="14" height="14" />Blogs</a>
-  {sections.map(({ slug, text }) => <a class="section hover:text-body" href={`#${slug}`}>{text}</a>)}
+  {sections.map(({ slug, text }) => <a class="section text-note hover:text-body" href={`#${slug}`}>{text}</a>)}
 </nav>
 
 <style>
@@ -49,10 +49,6 @@ const sections = headings.filter((heading) => heading.depth === 2);
   a {
     border-radius: 2px;
     transition: color 150ms;
-  }
-
-  .section:not(:hover) {
-    color: var(--color-note);
   }
 
   .section[aria-current] {

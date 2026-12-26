@@ -37,7 +37,7 @@ export async function bookSlot(start: string, { name, email, notes }: Record<str
     body: JSON.stringify({
       start: new Date(start).toISOString(),
       eventTypeId: booking.eventTypeId,
-      attendee: { name: name.trim(), email: email.trim(), timeZone, language: "en" },
+      attendee: { name: name.trim(), email, timeZone, language: "en" },
       bookingFieldsResponses: notes.trim() ? { notes: notes.trim() } : undefined,
     }),
   }).catch(() => null);

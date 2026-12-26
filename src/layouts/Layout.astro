@@ -1,9 +1,10 @@
 ---
 import { Font } from "astro:assets";
+import Seo from "../components/Seo.astro";
 import { profile } from "../profile";
 import "../styles/global.css";
 
-const { title, description = profile.seoDescription } = Astro.props;
+const { title, description = profile.seoDescription, noindex } = Astro.props;
 ---
 
 <!doctype html>
@@ -21,7 +22,7 @@ const { title, description = profile.seoDescription } = Astro.props;
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-icon.png" />
     <Font cssVariable="--font-sans" preload />
-    <Font cssVariable="--font-hand" preload={Astro.url.pathname === "/"} />
+    {Astro.url.pathname === "/" && <Font cssVariable="--font-hand" preload />}
     {/* Runs before the first paint, so the page never flashes the wrong theme. */}
     <script is:inline>
       const root = document.documentElement;
@@ -30,6 +31,7 @@ const { title, description = profile.seoDescription } = Astro.props;
         root.dataset.theme = localStorage.theme ?? root.dataset.theme;
       } catch {} // Reading localStorage throws when the browser blocks site data.
     </script>
+    {noindex ? <meta name="robots" content="noindex" /> : <Seo title={title} description={description} />}
     <slot name="head" />
   </head>
   <body>

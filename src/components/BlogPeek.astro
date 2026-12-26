@@ -22,7 +22,7 @@ const body = await Astro.slots.render("default");
       <ArrowDown class:list={["text-faint", { "rotate-180": side === "previous" }]} width="17" height="17" />
     </span>
   </a>
-  <div class="peek" inert aria-hidden="true">
+  <div class="peek" inert>
     <div class="content">
       <BlogHeader blog={blog} preview />
       {/* The same headings can be on this page for real, so the copies lose their ids. */}
@@ -147,10 +147,6 @@ const body = await Astro.slots.render("default");
     inset: auto 0 100%;
     border-radius: 0 0 var(--corner) var(--corner);
     transform-origin: bottom;
-  }
-
-  .content {
-    position: relative;
   }
 
   /* Starts at the thumbnail, 48px below the edge. The row above it only fades in when this blog opens. */

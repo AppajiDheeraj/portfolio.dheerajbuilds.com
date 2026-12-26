@@ -6,7 +6,7 @@ import BlogMascot from "./BlogMascot.astro";
 
 const { blogs } = Astro.props;
 const tiles = blogs.flatMap((blog) => blog.data.tiles.map((tile) => ({ ...tile, href: `/blogs/${blog.id}` })));
-const at = (position: number) => tiles[((position % tiles.length) + tiles.length) % tiles.length];
+const at = (position: number) => tiles.at(position % tiles.length);
 
 // Six on each side of the middle fill the width. The extra ones come into view during one full turn of the set.
 const positions = Array.from({ length: 13 + tiles.length }, (_, i) => i - 6 - tiles.length);
@@ -110,7 +110,7 @@ const positions = Array.from({ length: 13 + tiles.length }, (_, i) => i - 6 - ti
     width: 64px;
     transform-origin: 50% 4px;
     visibility: hidden;
-    animation: land 240ms ease-in-out calc(var(--landed) - 130ms) both;
+    animation: land 240ms ease-in-out calc(var(--landed) - 130ms) backwards;
   }
 
   .juggle .tile {
@@ -165,7 +165,6 @@ const positions = Array.from({ length: 13 + tiles.length }, (_, i) => i - 6 - ti
     }
     to {
       transform: translateY(28px) scale(1.217, 0.783);
-      visibility: visible;
       opacity: 0;
     }
   }

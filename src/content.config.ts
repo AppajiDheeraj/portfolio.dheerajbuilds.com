@@ -2,7 +2,6 @@ import { defineCollection } from "astro:content";
 import { glob } from "astro/loaders";
 import { z } from "astro/zod";
 
-// Each blog is a Markdown file in src/content/blogs.
 const blogs = defineCollection({
   loader: glob({ pattern: "*.md", base: "./src/content/blogs" }),
   schema: z.object({

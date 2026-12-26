@@ -1,5 +1,4 @@
 User-Agent: *
 Allow: /
 
-Host: https://portfolio.dheerajbuilds.com
 Sitemap: https://portfolio.dheerajbuilds.com/sitemap-index.xml

@@ -2,7 +2,6 @@
 import { getCollection } from "astro:content";
 import BlogArc from "../../components/BlogArc.astro";
 import BlogIcon from "../../components/BlogIcon.astro";
-import Seo from "../../components/Seo.astro";
 import Chevron from "../../icons/chevron-right.svg";
 import Layout from "../../layouts/Layout.astro";
 import { profile } from "../../profile";
@@ -17,16 +16,12 @@ const tab = "press rounded-lg px-2.5";
 ---
 
 <Layout title={title} description={description}>
-  <Fragment slot="head">
-    <Seo title={title} description={description} />
-  </Fragment>
-
   <nav class="bar sticky top-0 z-10 flex justify-center gap-1 border-b border-transparent bg-page p-6 text-[16px]/[28.8px] tracking-[-0.02em]" aria-label="Main">
     <a class:list={[tab, "bg-surface font-medium text-heading"]} href="/blogs" aria-current="page">Blogs</a>
     <a class:list={[tab, "hover:text-heading"]} href="/">Portfolio</a>
   </nav>
 
-  <main class="px-6 pb-24 tablet:mx-auto tablet:max-w-[623px]">
+  <main class="px-6 pb-24 mx-auto max-w-[623px]">
     <header class="hero">
       <BlogArc blogs={blogs} />
       <div class="intro mt-12 text-center">

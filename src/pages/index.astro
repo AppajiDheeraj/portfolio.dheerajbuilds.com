@@ -2,17 +2,14 @@
 import AskAI from "../components/AskAI.astro";
 import Bio from "../components/Bio.astro";
 import Hero from "../components/Hero.astro";
-import Seo from "../components/Seo.astro";
 import Splash from "../components/Splash.astro";
 import Layout from "../layouts/Layout.astro";
 import { profile } from "../profile";
 
-const title = `${profile.name} | Product Designer and Builder`;
-const column = "mx-auto w-full tablet:max-w-160 tablet:px-10 desktop:mx-0 desktop:max-w-none";
+const column = "mx-auto tablet:max-w-160 tablet:px-10 desktop:mx-0 desktop:max-w-none";
 ---
 
-<Layout title={title}>
-  <Seo slot="head" title={title} />
+<Layout title={`${profile.name} | Product Designer and Builder`}>
   <Splash />
   <main
     class="min-h-svh pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] desktop:grid desktop:h-dvh desktop:grid-cols-[minmax(0,40.25fr)_minmax(0,59.75fr)]"
@@ -27,7 +24,7 @@ const column = "mx-auto w-full tablet:max-w-160 tablet:px-10 desktop:mx-0 deskto
     >
       <Hero />
       <Bio />
-      <hr class="w-full max-w-[29.17em] border-t border-divider text-[0.9375rem] desktop:text-sm" />
+      <hr class="max-w-[29.17em] border-t border-divider text-[0.9375rem] desktop:text-sm" />
     </section>
 
     <section

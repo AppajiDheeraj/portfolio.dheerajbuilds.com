@@ -3,7 +3,6 @@ import { getCollection, render } from "astro:content";
 import BlogContents from "../../components/BlogContents.astro";
 import BlogHeader from "../../components/BlogHeader.astro";
 import BlogStage from "../../components/BlogStage.astro";
-import Seo from "../../components/Seo.astro";
 import Layout from "../../layouts/Layout.astro";
 import { profile } from "../../profile";
 import "../../styles/blogs.css";
@@ -24,10 +23,6 @@ const { description } = blog.data;
 ---
 
 <Layout title={title} description={description}>
-  <Fragment slot="head">
-    <Seo title={title} description={description} />
-  </Fragment>
-
   <BlogStage next={next} previous={previous}>
     <BlogHeader blog={blog} />
     <div class="prose rise-in" style="--delay: 360ms"><Content /></div>

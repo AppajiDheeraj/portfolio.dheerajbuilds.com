@@ -81,11 +81,7 @@
     }
 
     .note {
-      visibility: hidden;
-    }
-
-    .note * {
-      animation: none;
+      display: none;
     }
 
     #about {
@@ -179,8 +175,7 @@
     // Fly home. Everything else fades in as they land.
     animate(im, { opacity: [1, 0] }, 160);
     animate(dots, { opacity: [1, 0] }, FADE);
-    animate(avatar, { borderRadius: ["50%", cornerRadius] }, FLIGHT, 0, EASE_FLIGHT);
-    animate(avatar, { transform: [avatarFrom, "none"] }, FLIGHT, 0, EASE_FLIGHT);
+    animate(avatar, { transform: [avatarFrom, "none"], borderRadius: ["50%", cornerRadius] }, FLIGHT, 0, EASE_FLIGHT);
     animate(portrait, { transform: [closeUp, "none"] }, FLIGHT, 0, EASE_FLIGHT);
     animate(name, { transform: [nameFrom, "none"] }, FLIGHT, 40, EASE_FLIGHT);
     animate(firstName, { opacity: [0, 1] }, FADE, 380, "ease-out");
