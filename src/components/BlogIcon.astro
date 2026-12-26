@@ -1,0 +1,9 @@
+---
+// src/icons/blogs/<name>.svg
+const icons = import.meta.glob<{ default: any }>("../icons/blogs/*.svg", { eager: true });
+const { name, ...props } = Astro.props;
+const Icon = icons[`../icons/blogs/${name}.svg`]?.default;
+if (!Icon) throw new Error(`There is no src/icons/blogs/${name}.svg`);
+---
+
+<Icon {...props} />

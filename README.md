@@ -43,7 +43,7 @@ The site's address is `site` in [`src/profile.ts`](src/profile.ts). [`public/rob
 
 ```
 src/
-├── pages/          # home, 404 and the booking panel
+├── pages/          # home, blogs, 404 and the booking panel
 ├── layouts/        # the <head> and theme script shared by every page
 ├── components/
 │   ├── Hero        # portrait, name and the two buttons
@@ -51,7 +51,9 @@ src/
 │   ├── BookCall    # booking button; loads pages/booking.astro after the page
 │   ├── AskAI       # Ask AI card, with Mascot
 │   ├── Splash      # first-visit intro
+│   ├── Blog*       # the blog pages: wheel, mascot, cards, contents, pulling to the next one
 │   └── ...         # Button, HandNote, Seo, ThemeToggle
+├── content/blogs/  # one Markdown file per blog
 ├── icons/          # .svg files, imported as components
 ├── styles/         # Tailwind setup and every color
 ├── cal.ts          # the two Cal.com requests

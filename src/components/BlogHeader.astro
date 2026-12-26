@@ -1,0 +1,78 @@
+---
+// The top of a blog. The blog before it also shows this as a preview (see BlogPeek.astro).
+import ArrowLeft from "../icons/arrow-left.svg";
+import Check from "../icons/check.svg";
+import Copy from "../icons/copy.svg";
+import Stopwatch from "../icons/stopwatch.svg";
+import BlogFan from "./BlogFan.astro";
+
+const { blog, blogs, preview = false } = Astro.props;
+const minutes = Math.ceil(blog.body.split(/\s+/).length / 200);
+const Title = preview ? "p" : "h1";
+---
+
+<header class="px-6 pt-23 tablet:mx-auto tablet:max-w-[623px]">
+  <div class="rise-in flex items-center justify-between text-[16px]/[28.8px] font-medium tracking-[-0.04em] text-faint">
+    <a class="press inline-flex items-center gap-2 rounded-[4px] hover:text-body" href="/blogs">
+      <ArrowLeft width="16" height="16" />
+      Blogs
+    </a>
+    <span class="flex items-center gap-3">
+      <span class="flex items-center gap-2"><Stopwatch width="16" height="16" />{minutes} min read</span>
+      <span class="h-3.5 w-px bg-divider"></span>
+      <button type="button" class="copy press flex items-center gap-2 rounded-[4px] hover:text-body">
+        <span class="swap">
+          <Copy class="before" width="16" height="16" />
+          <span class="after grid size-4 place-items-center rounded-full bg-green text-[white]">
+            <Check width="11" height="11" stroke-width="2.5" />
+          </span>
+        </span>
+        <span class="swap text-left" aria-live="polite">
+          <span class="before">Copy</span>
+          <span class="after">Copied</span>
+        </span>
+      </button>
+    </span>
+  </div>
+
+  <div class="mt-12"><BlogFan blog={blog} blogs={blogs} /></div>
+  <div class="rise-in mt-6 border-b border-divider pb-12 text-center" style="--delay: 240ms">
+    <Title class="outline-none text-[24px]/[28.8px] font-medium tracking-[-0.03em] text-balance text-heading">{blog.data.title}</Title>
+    <p class="mt-6 text-[16px]/[1.8] tracking-[-0.02em] text-balance">{blog.data.description}</p>
+  </div>
+</header>
+
+<style>
+  .swap {
+    display: grid;
+  }
+
+  .swap > * {
+    grid-area: 1 / 1;
+    transition: scale 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .copy:not([data-copied]) .after,
+  .copy[data-copied] .before {
+    visibility: hidden;
+    scale: 0.6;
+  }
+
+  .copy[data-copied] {
+    color: var(--color-body);
+  }
+</style>
+
+<script>
+  // On the document, because another blog can take the place of this one.
+  document.addEventListener("click", async (event) => {
+    const button = (event.target as Element).closest<HTMLElement>("article .copy");
+    if (!button) return;
+    const title = document.querySelector("h1").textContent;
+    const text = document.querySelector<HTMLElement>("article .prose").innerText;
+    await navigator.clipboard.writeText(`${title}\n\n${text}`);
+    button.dataset.copied = "";
+    clearTimeout(Number(button.dataset.reset));
+    button.dataset.reset = `${window.setTimeout(() => delete button.dataset.copied, 2000)}`;
+  });
+</script>

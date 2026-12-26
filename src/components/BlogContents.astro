@@ -1,0 +1,79 @@
+---
+// The sections of a blog, beside it on wide screens. Shows up once you have scrolled past the top.
+import ArrowLeft from "../icons/arrow-left.svg";
+
+const { headings } = Astro.props;
+const sections = headings.filter((heading) => heading.depth === 2);
+---
+
+<nav id="contents" class="contents" aria-label="Sections">
+  <a class="mb-3 flex items-center gap-2 font-medium text-faint hover:text-body" href="/blogs"><ArrowLeft width="14" height="14" />Blogs</a>
+  {sections.map(({ slug, text }) => <a class="section hover:text-body" href={`#${slug}`}>{text}</a>)}
+</nav>
+
+<style>
+  .contents {
+    display: none;
+    position: fixed;
+    top: 96px;
+    left: 64px;
+    flex-direction: column;
+    align-items: start;
+    gap: 12px;
+    width: 200px;
+    font-size: 14px;
+    line-height: 20px;
+    letter-spacing: -0.02em;
+    transition: 300ms cubic-bezier(0, 0, 0.2, 1);
+    transition-property: opacity, transform, visibility;
+  }
+
+  @media (width >= 1280px) {
+    .contents {
+      display: flex;
+    }
+  }
+
+  .contents:not([data-on]),
+  :global([data-leaving]) ~ .contents {
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  a {
+    border-radius: 2px;
+    transition: color 150ms;
+  }
+
+  .section:not(:hover) {
+    color: var(--color-note);
+  }
+
+  .section[aria-current] {
+    color: var(--color-heading);
+    font-weight: 500;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* Only for the links here. Going back to a blog has to land where you left it, not scroll there. */
+    :global(html:has(#contents:is(:hover, :focus-within))) {
+      scroll-behavior: smooth;
+    }
+  }
+</style>
+
+<script>
+  function update() {
+    // Looked up every time, because another blog can take the place of this one.
+    const contents = document.getElementById("contents");
+    const links = [...contents.querySelectorAll<HTMLAnchorElement>(".section")];
+    const headings = links.map((link) => document.getElementById(link.hash.slice(1)));
+    contents.toggleAttribute("data-on", scrollY > 160);
+    const current = headings.findLastIndex((heading) => heading.getBoundingClientRect().top < innerHeight / 3);
+    links.forEach((link, i) => (i === current ? link.setAttribute("aria-current", "true") : link.removeAttribute("aria-current")));
+  }
+
+  update();
+  addEventListener("scroll", update, { passive: true });
+</script>

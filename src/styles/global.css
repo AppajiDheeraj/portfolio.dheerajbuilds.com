@@ -2,6 +2,9 @@
 @layer theme, base, utilities;
 @import "tailwindcss/theme" layer(theme);
 @import "tailwindcss/utilities" layer(utilities) source("..");
+@source not "../content"; /* prose, not class names */
+@source not "../pages/blogs"; /* these two are in blogs.css */
+@source not "../components/Blog*.astro";
 
 /* Words in the scripts that Tailwind mistakes for classes. */
 @source not inline("{ease-out,filter,outline,transform,transition,visible}");
@@ -54,6 +57,19 @@
     0, 0.088 4%, 0.28 8%, 0.499 12%, 0.698 16%, 0.853 20%, 0.961 24.5%, 1.026 28.6%,
     1.057 32.7%, 1.064 36.7%, 1.053 42.9%, 1.03 55%, 1.01 70%, 1
   );
+}
+
+/* Only the blogs use these, and a blog picks its colors by name, so Tailwind has to keep them all. */
+@theme static {
+  --color-row: light-dark(#f7f7f7, #161616); /* a hovered row in the blog list */
+  --color-faint: light-dark(#c3bdbb, #5e5e5e);
+  --color-backdrop: light-dark(#efeff0, #1f1f1f); /* behind the sheets on a blog */
+  --color-orange: light-dark(#ff6900, #ff7a1f);
+  --color-blue: light-dark(#155dfc, #4a83ff);
+  --color-green: light-dark(#05df72, #05df72);
+  --color-pink: light-dark(#ec4899, #f05ca6);
+  --color-violet: light-dark(#7f22fe, #9a57ff);
+  --color-red: light-dark(#ff6467, #ff7072);
 }
 
 @custom-variant hover {

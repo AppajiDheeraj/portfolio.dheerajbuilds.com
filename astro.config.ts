@@ -12,6 +12,9 @@ export default defineConfig({
   compressHTML: true, // keeps the spaces around inline links and icons
   integrations: [sitemap({ filter: (page) => !page.endsWith("/booking") })],
   build: { inlineStylesheets: "always" },
+  markdown: {
+    shikiConfig: { themes: { light: "github-light", dark: "github-dark" }, defaultColor: "light-dark()" },
+  },
   vite: {
     plugins: [tailwindcss()],
     build: { assetsInlineLimit: 1024 }, // scripts over 1 KB get their own file
@@ -35,6 +38,15 @@ export default defineConfig({
       fallbacks: ["sans-serif"],
       // Only the letters in HandNote.astro are downloaded.
       options: { experimental: { glyphs: [..."Okay Obsessed with details"] } },
+    },
+    {
+      provider: google,
+      name: "Inconsolata",
+      cssVariable: "--font-caption",
+      styles: ["normal"],
+      fallbacks: ["monospace"],
+      // Only the letters in the caption of BlogArc.astro are downloaded.
+      options: { experimental: { glyphs: [..."Click the head to give it all a spin"] } },
     },
   ],
 });

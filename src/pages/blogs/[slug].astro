@@ -1,0 +1,36 @@
+---
+import { getCollection, render } from "astro:content";
+import BlogContents from "../../components/BlogContents.astro";
+import BlogHeader from "../../components/BlogHeader.astro";
+import BlogStage from "../../components/BlogStage.astro";
+import Seo from "../../components/Seo.astro";
+import Layout from "../../layouts/Layout.astro";
+import { profile } from "../../profile";
+import "../../styles/blogs.css";
+
+export async function getStaticPaths() {
+  const blogs = (await getCollection("blogs")).sort((a, b) => a.data.order - b.data.order);
+  return blogs.map((blog, i) => ({
+    params: { slug: blog.id },
+    // The last blog leads back to the first, and the first has none before it.
+    props: { blog, blogs, next: blogs[(i + 1) % blogs.length], previous: blogs[i - 1] },
+  }));
+}
+
+const { blog, blogs, next, previous } = Astro.props;
+const { Content, headings } = await render(blog);
+const title = `${blog.data.title} | ${profile.name}`;
+const { description } = blog.data;
+---
+
+<Layout title={title} description={description}>
+  <Fragment slot="head">
+    <Seo title={title} description={description} />
+  </Fragment>
+
+  <BlogStage blogs={blogs} next={next} previous={previous}>
+    <BlogHeader blog={blog} blogs={blogs} />
+    <div class="prose rise-in" style="--delay: 360ms"><Content /></div>
+  </BlogStage>
+  <BlogContents headings={headings} />
+</Layout>
