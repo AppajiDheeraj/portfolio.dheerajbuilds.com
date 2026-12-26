@@ -14,7 +14,7 @@ Appaji Dheeraj's personal portfolio at dheerajbuilds.com. It is one screen with 
 - Icons are `.svg` files in `src/icons`, imported as components.
 - The booking panel is `src/pages/booking.astro`, a page without `<html>` that `BookCall.astro` fetches after the home page loads. Its CSS is in `src/styles/booking.css` because Astro leaves `<style>` blocks out of such pages.
 - Blogs are Markdown files in `src/content/blogs`. `order` sets the place in the list and which blog comes next. `tiles` are its tiles on the wheel: an icon from `src/icons/blogs` and a color from `global.css`. `BlogStage.astro` does the pull between blogs and swaps them without a page load, so scripts on a blog page must look elements up when they need them, not once at the start. `BlogArc.astro` and `BlogMascot.astro` draw the wheel. The blog pages' CSS and Tailwind classes are in `src/styles/blogs.css`, so the home page doesn't carry them.
-- Fonts: Geist, Caveat and Inconsolata (blog list only) through Astro's Fonts API in `astro.config.ts`. Size text columns in `em`, not `ch`: `ch` changes when the font arrives. Caveat and Inconsolata only ship the letters listed there.
+- Fonts: Geist and Caveat through Astro's Fonts API in `astro.config.ts`. Size text columns in `em`, not `ch`: `ch` changes when the font arrives. Caveat only ships the letters listed there.
 - Comments explain why, never what.
 - Every page's HTML, CSS and inline scripts must stay under 14,000 bytes gzipped. For the home page: `npm run build && gzip -9c dist/index.html | wc -c`.
 - Run with `npm run dev`; check with `npm run typecheck` and `npm run build`.

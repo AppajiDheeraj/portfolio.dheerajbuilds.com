@@ -41,6 +41,11 @@ const sections = headings.filter((heading) => heading.depth === 2);
     transform: translateY(8px);
   }
 
+  /* Gone before the next blog slides over it. */
+  :global([data-leaving]) ~ .contents {
+    transition-duration: 120ms;
+  }
+
   a {
     border-radius: 2px;
     transition: color 150ms;

@@ -1,14 +1,10 @@
 ---
-// The mascot in front of the wheel. It bobs, can be dragged, and spins the wheel when clicked.
+// The mascot in front of the wheel. It bobs and can be dragged a little.
 import Mascot from "./Mascot.astro";
 ---
 
 <div class="mascot">
-  <button id="head" type="button" aria-label="Spin the wheel"><Mascot /></button>
-  <svg class="dizzy" viewBox="-34 -14 68 28" width="68" height="28" aria-hidden="true">
-    <ellipse rx="27" ry="8"></ellipse>
-    <path d="M0-6.5 2-2 6.5 0 2 2 0 6.5-2 2-6.5 0-2-2Z"></path>
-  </svg>
+  <div id="head"><Mascot /></div>
 </div>
 
 <style>
@@ -38,9 +34,6 @@ import Mascot from "./Mascot.astro";
   }
 
   #head {
-    position: relative; /* in front of the confetti */
-    display: block;
-    border-radius: 34px;
     cursor: grab;
     touch-action: pan-y;
     transition: 450ms var(--ease-spring);
@@ -65,162 +58,32 @@ import Mascot from "./Mascot.astro";
     stroke-width: 4.4px;
     paint-order: stroke;
   }
-
-  .dizzy {
-    position: absolute;
-    top: -20px;
-    left: 6px;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 300ms;
-  }
-
-  .dizzy[data-on] {
-    opacity: 1;
-  }
-
-  .dizzy ellipse {
-    fill: none;
-    stroke: color-mix(in srgb, var(--color-orange) 55%, var(--color-page));
-    stroke-width: 2;
-  }
-
-  .dizzy path {
-    fill: var(--color-orange);
-    stroke: var(--color-page);
-    stroke-width: 2;
-    paint-order: stroke;
-    offset-path: path("M-27 0a27 8 0 1 1 54 0a27 8 0 1 1-54 0");
-    offset-rotate: 0deg;
-  }
-
-  .dizzy[data-on] path {
-    animation: circle 1.2s linear infinite;
-  }
-
-  @keyframes circle {
-    to {
-      offset-distance: 100%;
-    }
-  }
-
-  .mascot > :global(i) {
-    position: absolute;
-    top: 36px;
-    left: 36px;
-    width: 8px;
-    height: 8px;
-    border-radius: 1px;
-    pointer-events: none;
-  }
 </style>
 
 <script>
-  const arc = document.querySelector<HTMLElement>(".arc");
-  const smear = arc.querySelector("feGaussianBlur");
-  const mascot = arc.querySelector(".mascot");
   const head = document.getElementById("head");
-  const face = head.querySelector("svg");
-  const eyes = document.getElementById("mascot-eyes");
-  const dizzy = mascot.querySelector<HTMLElement>(".dizzy");
-
-  const cruise = 7.16; // degrees per second, the speed set in BlogArc.astro
-  const boost = 81; // how much faster at the top of a spin
-  const rampUp = 330;
-  const slowDown = 1500;
-
-  let started = 0;
-  let startSpeed = 0;
-  let speed = 0; // on top of cruise
-  let settle: ReturnType<typeof setTimeout>;
-
-  function spin() {
-    const spinning = "spinning" in arc.dataset;
-    started = performance.now();
-    startSpeed = speed;
-    arc.dataset.spinning = "";
-    delete dizzy.dataset.on;
-    clearTimeout(settle);
-    face.animate(
-      { scale: [1, 1.04, 0.62, 1.1, 1], rotate: ["0deg", "-6deg", "8deg", "10deg", "0deg"], offset: [0, 0.15, 0.42, 0.6, 1] },
-      { duration: 1100, easing: "ease-in-out" },
-    );
-    setTimeout(confetti, 200);
-    setTimeout(confetti, 620);
-    if (!spinning) requestAnimationFrame(turn);
-  }
-
-  function turn(now: number) {
-    const time = Math.max(now - started, 0);
-    if (time > 1300) dizzy.dataset.on = "";
-    speed =
-      time < rampUp
-        ? startSpeed + (boost - startSpeed) * Math.sin((time / rampUp) * (Math.PI / 2))
-        : boost * Math.max(1 - (time - rampUp) / slowDown, 0) ** 1.7;
-    arc.querySelector(".wheel").getAnimations()[0].playbackRate = 1 + speed / cruise;
-    smear.setAttribute("stdDeviation", `${speed * 0.12} 0`);
-
-    // Three turns of the head: the eyes slide off one side and come back from the other.
-    const angle = Math.PI * 6 * (1 - Math.max(1 - time / 1300, 0) ** 2);
-    eyes.style.transform = `translateX(${12 * Math.sin(angle)}px) scaleX(${Math.max(Math.cos(angle), 0)})`;
-
-    if (time < rampUp + slowDown) return requestAnimationFrame(turn);
-    eyes.style.transform = "";
-    delete arc.dataset.spinning;
-    settle = setTimeout(() => delete dizzy.dataset.on, 1500);
-  }
-
-  function confetti() {
-    for (let i = 0; i < 16; i++) {
-      const bit = document.createElement("i");
-      const angle = ((i + Math.random()) / 16) * Math.PI * 2;
-      const distance = 55 + Math.random() * 55;
-      const x = Math.cos(angle) * distance;
-      const y = Math.sin(angle) * distance;
-      bit.style.background = `color-mix(in srgb, var(--color-orange) ${50 + Math.random() * 50}%, white)`;
-      mascot.prepend(bit);
-      bit.animate(
-        [
-          { transform: "none", easing: "cubic-bezier(0.1, 0.8, 0.4, 1)" },
-          { transform: `translate(${x}px, ${y}px) rotate(${angle * 40}deg)`, opacity: 1, offset: 0.4, easing: "ease-in" },
-          { transform: `translate(${x * 1.15}px, ${y + 70}px) rotate(${angle * 80}deg)`, opacity: 0 },
-        ],
-        { duration: 900 + Math.random() * 400 },
-      ).onfinish = () => bit.remove();
-    }
-  }
+  const lean = (distance: number) => Math.tanh(distance / 120);
+  let grabbed: PointerEvent = null;
 
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    setTimeout(spin, 2700); // once by itself, when the intro is over
-
-    let grabbed: PointerEvent = null;
-    let moved = false;
-    const lean = (distance: number) => Math.tanh(distance / 120);
-
     head.addEventListener("pointerdown", (event) => {
+      if (grabbed) return; // a second finger would make it jump
       grabbed = event;
-      moved = false;
       head.setPointerCapture(event.pointerId);
+      head.dataset.dragging = "";
     });
     head.addEventListener("pointermove", (event) => {
       if (!grabbed) return;
       const x = event.clientX - grabbed.clientX;
       const y = event.clientY - grabbed.clientY;
-      if (Math.hypot(x, y) > 4) moved = true;
-      if (!moved) return;
-      head.dataset.dragging = "";
       head.style.translate = `${14 * lean(x)}px ${14 * lean(y)}px`;
       head.style.rotate = `${5.5 * lean(x)}deg`;
-      head.style.scale = `${1 - 0.035 * Math.abs(lean(Math.hypot(x, y)))}`;
+      head.style.scale = `${1 - 0.035 * lean(Math.hypot(x, y))}`;
     });
     head.addEventListener("lostpointercapture", () => {
       grabbed = null;
       delete head.dataset.dragging;
       head.style.translate = head.style.rotate = head.style.scale = "";
-    });
-    head.addEventListener("click", () => {
-      if (!moved) spin();
-      moved = false; // so the keyboard works after a drag
     });
   }
 </script>

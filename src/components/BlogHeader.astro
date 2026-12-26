@@ -4,9 +4,8 @@ import ArrowLeft from "../icons/arrow-left.svg";
 import Check from "../icons/check.svg";
 import Copy from "../icons/copy.svg";
 import Stopwatch from "../icons/stopwatch.svg";
-import BlogFan from "./BlogFan.astro";
 
-const { blog, blogs, preview = false } = Astro.props;
+const { blog, preview = false } = Astro.props;
 const minutes = Math.ceil(blog.body.split(/\s+/).length / 200);
 const Title = preview ? "p" : "h1";
 ---
@@ -35,7 +34,8 @@ const Title = preview ? "p" : "h1";
     </span>
   </div>
 
-  <div class="mt-12"><BlogFan blog={blog} blogs={blogs} /></div>
+  {/* Placeholder for the thumbnail. */}
+  <div class="rise-in mt-12 h-40 rounded-xl bg-surface" style="--delay: 120ms"></div>
   <div class="rise-in mt-6 border-b border-divider pb-12 text-center" style="--delay: 240ms">
     <Title class="outline-none text-[24px]/[28.8px] font-medium tracking-[-0.03em] text-balance text-heading">{blog.data.title}</Title>
     <p class="mt-6 text-[16px]/[1.8] tracking-[-0.02em] text-balance">{blog.data.description}</p>

@@ -1,5 +1,4 @@
 ---
-import { Font } from "astro:assets";
 import { getCollection } from "astro:content";
 import BlogArc from "../../components/BlogArc.astro";
 import BlogIcon from "../../components/BlogIcon.astro";
@@ -20,7 +19,6 @@ const tab = "press rounded-lg px-2.5";
 <Layout title={title} description={description}>
   <Fragment slot="head">
     <Seo title={title} description={description} />
-    <Font cssVariable="--font-caption" />
   </Fragment>
 
   <nav class="bar sticky top-0 z-10 flex justify-center gap-1 border-b border-transparent bg-page p-6 text-[16px]/[28.8px] tracking-[-0.02em]" aria-label="Main">
@@ -37,7 +35,7 @@ const tab = "press rounded-lg px-2.5";
       </div>
     </header>
 
-    <div class="mt-16 grid gap-8">
+    <div class="mt-12 grid gap-8">
       {
         [...sections].map(([section, blogs], i) => (
           <section class="rise-in" style={`--delay: calc(var(--landed) + ${560 + i * 90}ms)`}>
@@ -68,12 +66,12 @@ const tab = "press rounded-lg px-2.5";
 <style>
   main {
     --landed: 1.3s; /* when the juggled tiles fan out; see BlogArc.astro */
-    --hero-top: 176px;
+    --hero-top: 56px;
   }
 
   @media (width <= 860px) {
     main {
-      --hero-top: 104px;
+      --hero-top: 32px;
     }
   }
 

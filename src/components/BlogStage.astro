@@ -4,7 +4,7 @@
 import { render } from "astro:content";
 import BlogPeek from "./BlogPeek.astro";
 
-const { blogs, next, previous } = Astro.props;
+const { next, previous } = Astro.props;
 const { Content: Next } = await render(next);
 const Previous = previous && (await render(previous)).Content;
 ---
@@ -12,8 +12,8 @@ const Previous = previous && (await render(previous)).Content;
 <div id="stage">
   <div class="track">
     <main class="sheet"><article><slot /></article></main>
-    <BlogPeek side="next" blog={next} blogs={blogs}><Next /></BlogPeek>
-    {previous && <BlogPeek side="previous" blog={previous} blogs={blogs}><Previous /></BlogPeek>}
+    <BlogPeek side="next" blog={next}><Next /></BlogPeek>
+    {previous && <BlogPeek side="previous" blog={previous}><Previous /></BlogPeek>}
   </div>
 </div>
 
@@ -184,9 +184,10 @@ const Previous = previous && (await render(previous)).Content;
     if (parts.previous) load(parts.previous.link.href);
   }
 
+  const parse = (html: string) => html && new DOMParser().parseFromString(html, "text/html");
+
   // Puts another blog in place of this one, without loading a new page.
-  function show(html: string) {
-    const page = new DOMParser().parseFromString(html, "text/html");
+  function show(page: Document) {
     root.dataset.pulled = ""; // it is already on screen, so it skips its intro
     stage.replaceChildren(...page.getElementById("stage").childNodes);
     document.getElementById("contents").replaceWith(page.getElementById("contents"));
@@ -225,13 +226,14 @@ const Previous = previous && (await render(previous)).Content;
     peek.style.transform = `translateY(${side === next ? up - 27 - (box.bottom - 96) : innerHeight + 34 + up - (box.top - 96)}px)`;
     content.style.transform = `translateY(${side === next ? 27 : 0}px)`;
 
-    const [html] = await Promise.all([load(href), new Promise((done) => setTimeout(done, 660))]);
+    // Parsed during the slide, so the switch itself has less to do.
+    const [page] = await Promise.all([load(href).then(parse), new Promise((done) => setTimeout(done, 660))]);
     if (id !== visit) return;
-    if (!html) return void (location.href = href);
+    if (!page) return void (location.href = href);
     history.pushState(null, "", href);
     path = location.pathname;
     scrollTo({ top: 0, behavior: "instant" });
-    show(html);
+    show(page);
     unlocking = setTimeout(unlock, 120);
     const title = find("h1");
     title.tabIndex = -1;
@@ -244,11 +246,11 @@ const Previous = previous && (await render(previous)).Content;
     if (location.pathname === path) return;
     path = location.pathname;
     const id = ++visit;
-    const html = await load(location.origin + path);
+    const page = parse(await load(location.origin + path));
     if (id !== visit) return;
-    if (!html) return location.reload();
+    if (!page) return location.reload();
     unlock();
-    show(html);
+    show(page);
   }
 
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -259,9 +261,7 @@ const Previous = previous && (await render(previous)).Content;
     addEventListener("resize", onScroll);
     addEventListener("popstate", onHistory);
     addEventListener("pageshow", (event) => {
-      if (!event.persisted) return;
-      unlock();
-      reset();
+      if (event.persisted && leaving) location.reload(); // it was kept as it looked at the end of the slide
     });
 
     // A trackpad keeps scrolling after you lift your fingers. That shows as events which fall behind their own average,

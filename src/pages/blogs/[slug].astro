@@ -13,11 +13,11 @@ export async function getStaticPaths() {
   return blogs.map((blog, i) => ({
     params: { slug: blog.id },
     // The last blog leads back to the first, and the first has none before it.
-    props: { blog, blogs, next: blogs[(i + 1) % blogs.length], previous: blogs[i - 1] },
+    props: { blog, next: blogs[(i + 1) % blogs.length], previous: blogs[i - 1] },
   }));
 }
 
-const { blog, blogs, next, previous } = Astro.props;
+const { blog, next, previous } = Astro.props;
 const { Content, headings } = await render(blog);
 const title = `${blog.data.title} | ${profile.name}`;
 const { description } = blog.data;
@@ -28,8 +28,8 @@ const { description } = blog.data;
     <Seo title={title} description={description} />
   </Fragment>
 
-  <BlogStage blogs={blogs} next={next} previous={previous}>
-    <BlogHeader blog={blog} blogs={blogs} />
+  <BlogStage next={next} previous={previous}>
+    <BlogHeader blog={blog} />
     <div class="prose rise-in" style="--delay: 360ms"><Content /></div>
   </BlogStage>
   <BlogContents headings={headings} />

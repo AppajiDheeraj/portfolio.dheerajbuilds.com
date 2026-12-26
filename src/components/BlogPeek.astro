@@ -5,7 +5,7 @@ import ArrowDown from "../icons/arrow-down.svg";
 import BlogHeader from "./BlogHeader.astro";
 import BlogIcon from "./BlogIcon.astro";
 
-const { blog, blogs, side } = Astro.props; // side: "next" or "previous"
+const { blog, side } = Astro.props; // side: "next" or "previous"
 const { icon, color } = blog.data.tiles[0];
 const body = await Astro.slots.render("default");
 ---
@@ -24,7 +24,7 @@ const body = await Astro.slots.render("default");
   </a>
   <div class="peek" inert aria-hidden="true">
     <div class="content">
-      <BlogHeader blog={blog} blogs={blogs} preview />
+      <BlogHeader blog={blog} preview />
       {/* The same headings can be on this page for real, so the copies lose their ids. */}
       <div class="prose" set:html={body.replaceAll(/ id="[^"]*"/g, "")} />
     </div>
@@ -91,7 +91,9 @@ const body = await Astro.slots.render("default");
 
   :global([data-leaving]) .side .pill {
     opacity: 0;
-    transition: opacity 310ms ease-in;
+    transition:
+      opacity 310ms ease-in,
+      scale 160ms var(--ease-out);
   }
 
   a:focus-visible .pill {
@@ -151,9 +153,18 @@ const body = await Astro.slots.render("default");
     position: relative;
   }
 
-  /* Cuts through the top row until this blog takes over the screen. */
+  /* Starts at the thumbnail, 48px below the edge. The row above it only fades in when this blog opens. */
   .next .content {
-    transform: translateY(-98px);
+    transform: translateY(-121px);
+  }
+
+  .next .content :global(header > :first-child) {
+    opacity: 0;
+    transition: opacity 400ms var(--ease-out);
+  }
+
+  :global([data-leaving="next"]) .next .content :global(header > :first-child) {
+    opacity: 1;
   }
 
   :global([data-leaving="next"]) .next .peek,

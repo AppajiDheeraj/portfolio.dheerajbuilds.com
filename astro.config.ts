@@ -39,14 +39,5 @@ export default defineConfig({
       // Only the letters in HandNote.astro are downloaded.
       options: { experimental: { glyphs: [..."Okay Obsessed with details"] } },
     },
-    {
-      provider: google,
-      name: "Inconsolata",
-      cssVariable: "--font-caption",
-      styles: ["normal"],
-      fallbacks: ["monospace"],
-      // Only the letters in the caption of BlogArc.astro are downloaded.
-      options: { experimental: { glyphs: [..."Click the head to give it all a spin"] } },
-    },
   ],
 });
