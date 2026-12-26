@@ -16,7 +16,7 @@ const tab = "press rounded-lg px-2.5";
 ---
 
 <Layout title={title} description={description}>
-  <nav class="bar sticky top-0 z-10 flex justify-center gap-1 border-b border-transparent bg-page p-6 text-[16px]/[28.8px] tracking-[-0.02em]" aria-label="Main">
+  <nav class="bar sticky top-0 z-10 flex justify-center gap-1 border-b border-transparent bg-page p-6 text-[16px]/[28.8px] tracking-[-0.01em]" aria-label="Main">
     <a class:list={[tab, "bg-surface font-medium text-heading"]} href="/blogs" aria-current="page">Blogs</a>
     <a class:list={[tab, "hover:text-heading"]} href="/">Portfolio</a>
   </nav>
@@ -26,7 +26,7 @@ const tab = "press rounded-lg px-2.5";
       <BlogArc blogs={blogs} />
       <div class="intro mt-12 text-center">
         <h1 class="text-[24px]/[28.8px] font-medium tracking-[-0.03em] text-heading">Blogs</h1>
-        <p class="mt-3 text-[16px]/[1.8] tracking-[-0.02em] text-balance">{description}</p>
+        <p class="mt-3 text-[16px]/[1.8] tracking-[-0.01em] text-balance">{description}</p>
       </div>
     </header>
 
@@ -44,7 +44,7 @@ const tab = "press rounded-lg px-2.5";
                     </span>
                     <span class="flex-1">
                       <span class="block leading-[28.8px] font-medium tracking-[-0.01em] text-heading">{blog.data.title}</span>
-                      <span class="block leading-5 tracking-[-0.04em]">{blog.data.summary}</span>
+                      <span class="block leading-5 tracking-[-0.01em]">{blog.data.summary}</span>
                     </span>
                     <Chevron class="flex-none text-note" width="20" height="20" />
                   </a>
