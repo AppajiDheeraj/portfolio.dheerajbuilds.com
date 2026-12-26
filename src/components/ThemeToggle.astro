@@ -36,9 +36,11 @@ import Sun from "../icons/sun.svg";
 </style>
 
 <script>
+  declare function setTheme(theme: string): void; // in Layout.astro
+
   document.getElementById("theme-toggle").addEventListener("click", () => {
-    const root = document.documentElement;
-    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-    localStorage.theme = root.dataset.theme;
+    const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    setTheme(theme);
+    localStorage.theme = theme;
   });
 </script>

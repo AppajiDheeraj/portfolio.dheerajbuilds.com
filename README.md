@@ -37,7 +37,7 @@ npm run build
 
 Change your name and links in [`src/profile.ts`](src/profile.ts). Guidance for contributors and coding agents is in [AGENTS.md](AGENTS.md).
 
-The site's address is `site` in [`src/profile.ts`](src/profile.ts). [`public/robots.txt`](public/robots.txt) and `askAiPrompt` name it too.
+The site's address is `site` in [`src/profile.ts`](src/profile.ts). [`public/robots.txt`](public/robots.txt), [`public/llms.txt`](public/llms.txt) and `askAiPrompt` name it too, so change those by hand.
 
 ## Project structure
 
@@ -62,7 +62,6 @@ src/
 
 ## Roadmap
 
-- [x] **Preloader**: a short intro shown on your first visit.
 - [ ] **Work**: case studies for the right-hand column.
 - [ ] **Interactive red panda mascot**: animations that react to your cursor, clicks and idle time.
 

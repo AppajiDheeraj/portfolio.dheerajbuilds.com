@@ -190,6 +190,7 @@ const Previous = previous && (await render(previous)).Content;
   function show(page: Document) {
     root.dataset.pulled = ""; // it is already on screen, so it skips its intro
     stage.replaceChildren(...page.getElementById("stage").childNodes);
+    stage.style.minHeight = "";
     document.getElementById("contents").replaceWith(page.getElementById("contents"));
     document.title = page.title;
     parts = findParts();
@@ -201,7 +202,7 @@ const Previous = previous && (await render(previous)).Content;
     leaving = false;
     input = pull = end = lastFrame = 0;
     delete stage.dataset.leaving;
-    onScroll();
+    dispatchEvent(new Event("scroll")); // BlogContents.astro listens too
   }
 
   // Slides the other blog over the whole screen from wherever it is now, then switches to it.
@@ -241,11 +242,13 @@ const Previous = previous && (await render(previous)).Content;
   }
 
   // Back and Forward. The browser puts the scroll position back by itself.
+  // The page stays tall until the blog has loaded, or a shorter one on screen would cut that position off.
   let path = location.pathname;
   async function onHistory() {
     if (location.pathname === path) return;
     path = location.pathname;
     const id = ++visit;
+    stage.style.minHeight = "100000px";
     const page = parse(await load(location.origin + path));
     if (id !== visit) return;
     if (!page) return location.reload();

@@ -2,7 +2,7 @@
 
 ## Project
 
-Appaji Dheeraj's personal portfolio at dheerajbuilds.com. It is one screen with no page scroll on desktop: identity and contact on the left (~44%), work on the right. Treat it as a finished product. Every pixel is visible at once, so every pixel gets reviewed.
+Appaji Dheeraj's personal portfolio at portfolio.dheerajbuilds.com. The home page is one screen with no page scroll on desktop: identity and contact on the left (~44%), work on the right. Treat it as a finished product. Every pixel is visible at once, so every pixel gets reviewed.
 
 ## Stack
 
@@ -29,7 +29,7 @@ Reference sites, for feel rather than copying:
 
 Rules:
 
-- Desktop (> 860px) must fit in `100dvh` with no scroll. Below that the columns stack and the page scrolls.
+- On desktop (> 860px) the home page must fit in `100dvh` with no scroll. Below that the columns stack and the page scrolls.
 - Interactive elements: `scale(0.97)` on `:active`, hover styles only inside `@media (hover: hover) and (pointer: fine)`, honor `prefers-reduced-motion`.
 - Every color needs a light and a dark value, through `light-dark()`. Never hard-code a color for a single theme in a component.
 - Verify every visual change at 1440×900 and 390×844, in light and dark, and with the keyboard (visible focus ring on every link and button).
@@ -49,7 +49,7 @@ Invoke these by name (`/skill` in Claude Code, `$skill` in Codex) at the matchin
 
 ## MCP servers
 
-Project servers are in `.mcp.json` (Claude Code) and `.codex/config.toml` (Codex). Keep the two in sync.
+Project servers are in `.mcp.json`.
 
 - `chrome-devtools`: drive a real Chrome to screenshot, inspect, and check console and performance.
 

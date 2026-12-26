@@ -211,6 +211,9 @@ const textButton = "press inline-block text-on-primary underline decoration-popu
   function changeMonth(direction: number) {
     month = firstOfMonth(month, direction);
     renderMonth();
+    // At the last month the arrow turns itself off, which would drop the keyboard focus.
+    const [used, other] = direction > 0 ? [nextButton, prevButton] : [prevButton, nextButton];
+    if (used.disabled) other.focus({ preventScroll: true });
     slide(daysGrid, direction);
   }
 
@@ -222,6 +225,7 @@ const textButton = "press inline-block text-on-primary underline decoration-popu
     const status = $("book-status");
     const retry = $("book-retry");
     status.hidden = false;
+    if (retry.contains(document.activeElement)) panel.focus({ preventScroll: true });
     retry.hidden = true;
     try {
       slots = await getSlots();
@@ -300,6 +304,7 @@ const textButton = "press inline-block text-on-primary underline decoration-popu
         `${formatDay(day)} at ${formatTime(slot)}. The invite is on its way to ${details.email}.`;
       show("done");
     } catch (error) {
+      if (error.cause === "taken") slots[day] = slots[day].filter((start) => start !== slot);
       errorMessage.hidden = false;
       errorMessage.querySelector("span").textContent = error.message;
       errorMessage.querySelector("a").href = calLink(slot, details);
@@ -344,12 +349,13 @@ const textButton = "press inline-block text-on-primary underline decoration-popu
   button.addEventListener("click", () => setOpen(true));
   prevButton.addEventListener("click", () => changeMonth(-1));
   nextButton.addEventListener("click", () => changeMonth(1));
-  $("book-back").addEventListener("click", () => show(step === "details" ? "time" : "day"));
+  $("book-back").addEventListener("click", () => show(step === "details" && slots[day].length ? "time" : "day"));
   $("book-retry").querySelector("button").addEventListener("click", loadSlots);
   for (const close of panel.querySelectorAll("[data-close]")) close.addEventListener("click", () => setOpen(false));
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !panel.inert) setOpen(false);
+    // With the Ask AI card open too, Escape closes only that.
+    if (event.key === "Escape" && !panel.inert && !document.querySelector(":popover-open")) setOpen(false);
   });
   document.addEventListener("pointerdown", (event) => {
     if (!panel.inert && !panel.contains(event.target as Node)) setOpen(false);

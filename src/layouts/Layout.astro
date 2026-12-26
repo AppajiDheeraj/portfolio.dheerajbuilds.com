@@ -25,10 +25,13 @@ const { title, description = profile.seoDescription, noindex } = Astro.props;
     {Astro.url.pathname === "/" && <Font cssVariable="--font-hand" preload />}
     {/* Runs before the first paint, so the page never flashes the wrong theme. */}
     <script is:inline>
-      const root = document.documentElement;
-      root.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      function setTheme(theme) {
+        document.documentElement.dataset.theme = theme;
+        for (const meta of document.querySelectorAll("[name=theme-color]")) meta.content = theme === "dark" ? "#0f0f0f" : "#fcfcfc";
+      }
+      setTheme(matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
       try {
-        root.dataset.theme = localStorage.theme ?? root.dataset.theme;
+        if (localStorage.theme) setTheme(localStorage.theme);
       } catch {} // Reading localStorage throws when the browser blocks site data.
     </script>
     {noindex ? <meta name="robots" content="noindex" /> : <Seo title={title} description={description} />}
