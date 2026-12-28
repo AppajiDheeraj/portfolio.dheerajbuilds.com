@@ -19,19 +19,41 @@ const logos = import.meta.glob<ImageMetadata>("../assets/*", { eager: true, impo
 
 const experience = [
   { ...natwest, inset: false, role: "Intern", dates: "Upcoming" },
-  { ...praxon, role: "Frontend Web Developer Intern", dates: "2025 – 2026" },
-  { ...tedx, inset: false, role: "Web Developer, UI/UX Designer", dates: "Since 2025" },
-  { ...iet, role: "Webmaster, Web Developer", dates: "Since 2025" },
-  { ...wec, inset: false, role: "Web Developer", dates: "Since 2025" },
+  {
+    ...praxon,
+    role: "Frontend Intern",
+    dates: "2025 – 2026",
+    summary: "Built responsive sign-in and dashboard screens, plus reusable components for HR and time tracking.",
+  },
+  {
+    ...tedx,
+    inset: false,
+    role: "UI/UX Designer, Developer",
+    dates: "2025 – Now",
+    summary: "Helped design and build the TEDxNITK website.",
+  },
+  {
+    ...iet,
+    role: "Webmaster, Developer",
+    dates: "2025 – Now",
+    summary: "Revamped the IET NITK website and built a CTF platform used by 60+ teams.",
+  },
+  {
+    ...wec,
+    inset: false,
+    role: "Web Developer",
+    dates: "2025 – Now",
+    summary: "Building one place to monitor and manage remote Docker hosts.",
+  },
 ];
 
 // Each logo is a <symbol> in public/stack.svg, named after the tool in lowercase letters.
-const stack = [
-  "Figma", "TypeScript", "Next.js",
-  "React", "Tailwind CSS", "Astro",
-  "Node.js", "PostgreSQL", "Docker",
-  "Go", "Python", "Google ADK",
-];
+const stack = {
+  "Design & AI": ["Figma", "PyTorch", "LiveKit"],
+  Frontend: ["Next.js", "React", "Tailwind CSS", "Astro"],
+  Backend: ["Node.js", "FastAPI", "PostgreSQL", "Docker"],
+  Languages: ["TypeScript", "Go", "Python", "Java"],
+};
 const symbol = (tool: string) => `/stack.svg#${tool.toLowerCase().replace(/[^a-z]/g, "")}`;
 ---
 
@@ -54,12 +76,13 @@ const symbol = (tool: string) => `/stack.svg#${tool.toLowerCase().replace(/[^a-z
       <h3>Experience</h3>
       <ul class="roles">
         {
-          experience.map(({ name, href, logo, inset, role, dates }) => (
+          experience.map(({ name, href, logo, inset, role, dates, summary }: Record<string, any>) => (
             <li>
-              <Image class:list={["role-logo", { inset }]} src={logos[`../assets/${logo}`]} width={80} height={80} fit="inside" alt="" />
-              <a class="press" href={href} target="_blank" rel="noopener">{name}</a>
+              <Image class:list={["role-logo", { inset }]} src={logos[`../assets/${logo}`]} width={40} height={40} fit="inside" alt="" />
+              <a href={href} target="_blank" rel="noopener">{name}</a>
+              <span class="role">{role}</span>
               <span class="dates">{dates}</span>
-              <p>{role}</p>
+              {summary && <p>{summary}</p>}
             </li>
           ))
         }
@@ -69,22 +92,29 @@ const symbol = (tool: string) => `/stack.svg#${tool.toLowerCase().replace(/[^a-z
     <div class="resume-side">
       <section>
         <h3>Education</h3>
-        <a class="press" href={school.href} target="_blank" rel="noopener">{school.name}</a>
+        <a href={school.href} target="_blank" rel="noopener">{school.name}</a>
         <p>B.Tech, Computer Science, 2024 – 2028</p>
       </section>
 
       <section>
         <h3>Stack</h3>
-        <ul class="stack-list">
+        <dl class="stack-list">
           {
-            stack.map((tool) => (
-              <li>
-                <svg width="16" height="16" fill="currentColor" aria-hidden="true"><use href={symbol(tool)} /></svg>
-                {tool}
-              </li>
+            Object.entries(stack).map(([group, tools]) => (
+              <div>
+                <dt>{group}</dt>
+                <dd>
+                  {tools.map((tool) => (
+                    <span class="chip">
+                      <svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href={symbol(tool)} /></svg>
+                      {tool}
+                    </span>
+                  ))}
+                </dd>
+              </div>
             ))
           }
-        </ul>
+        </dl>
       </section>
     </div>
   </div>

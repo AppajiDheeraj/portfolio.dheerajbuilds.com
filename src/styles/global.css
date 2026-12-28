@@ -4,7 +4,7 @@
 @import "tailwindcss/utilities" layer(utilities) source("..");
 
 /* Words in the scripts that Tailwind mistakes for classes. */
-@source not inline("{ease-out,filter,outline,transform,transition,visible}");
+@source not inline("{container,ease-out,filter,lowercase,outline,ring,shadow,text-wrap,transform,transition,visible}");
 
 /* Arial (or Roboto on Android) at Geist's width, so lines don't move when Geist arrives. */
 @font-face {
