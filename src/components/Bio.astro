@@ -11,14 +11,12 @@ const link =
   "press inline-block text-heading underline decoration-hairline decoration-[1.5px] underline-offset-4 hover:decoration-heading";
 ---
 
-<div class="grid max-w-[29.17em] gap-[1em] text-[0.9375rem]/[1.65] tracking-[-0.01em] text-pretty desktop:text-sm/[1.65]">
+<div class="grid max-w-[29.17em] gap-[1em] text-base/[1.65] tracking-[-0.01em] text-pretty">
   <p>
-    I’m an independent product &amp; brand designer, and I work across web design, web development and AI
-    engineering. I pay close attention to what happens between a click and its result. I’ve shipped work at
-    <LogoStack items={profile.work} />, I’m an upcoming intern at <LogoStack items={profile.upcoming} />, and I
-    build with student clubs like <LogoStack items={profile.campus} /> at NITK.
+    I’m a product designer who also writes the code. I’ve shipped work at <LogoStack items={profile.work} />, I’m an
+    upcoming intern at <LogoStack items={profile.upcoming} />, and I build with <LogoStack items={profile.campus} /> at
+    NITK. My favorite part is getting a rough idea into someone’s hands and seeing where they get stuck.
   </p>
-  <p>My favorite part is getting a rough idea into someone’s hands and seeing where they get stuck.</p>
   <p>
     See my code on
     <span class="whitespace-nowrap"
@@ -28,7 +26,29 @@ const link =
       ><Mail class={icon} /><a class={link} href={`mailto:${links.email}`}>{links.email}</a></span
     >, or read my
     <span class="whitespace-nowrap"
-      ><File class={icon} /><a class={link} href={links.resume} target="_blank" rel="noopener">résumé</a></span
+      ><File class={icon} /><a id="resume-link" class={link} href={links.resume} target="_blank" rel="noopener">resume</a></span
     >.
   </p>
 </div>
+
+<script>
+  // The resume panel (src/pages/resume-panel.astro) loads right after the page.
+  // Until it's there, the link opens the PDF.
+  let panel: HTMLDialogElement;
+
+  addEventListener("load", async () => {
+    const response = await fetch("/resume-panel");
+    if (!response.ok) return;
+    document.body.insertAdjacentHTML("beforeend", await response.text());
+    panel = document.querySelector("#resume-panel");
+    // Only the empty space around the content is the dialog itself.
+    panel.addEventListener("click", (event) => event.target === panel && panel.close());
+  });
+
+  document.getElementById("resume-link").addEventListener("click", (event) => {
+    if (!panel || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    panel.showModal();
+    panel.focus(); // not the download button, which would light up its focus ring
+  });
+</script>

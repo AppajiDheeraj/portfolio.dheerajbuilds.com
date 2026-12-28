@@ -63,6 +63,7 @@ src/
 - [x] **Preloader**: a short intro shown on your first visit.
 - [ ] **Work**: case studies for the right-hand column.
 - [ ] **Interactive red panda mascot**: animations that react to your cursor, clicks and idle time.
+- [ ] **Before launch**: remove the Agentation dev toolbar and React (steps in [AGENTS.md](AGENTS.md)).
 
 ## License
 

@@ -17,10 +17,13 @@ export const profile = {
     github: "https://github.com/AppajiDheeraj",
     email: "hello@dheerajbuilds.com",
     resume: "https://drive.google.com/file/d/1EQpTFYGKiIPlnh5FwUUs2c46Hbr-_EQk/view?usp=sharing",
+    resumeDownload: "https://drive.google.com/uc?export=download&id=1EQpTFYGKiIPlnh5FwUUs2c46Hbr-_EQk",
     call: "https://cal.com/appajidheeraj",
   },
   site: "https://portfolio.dheerajbuilds.com",
-  role: "Product & Brand Designer",
+  role: "Product & Brand Designer", // for search engines
+  // Shown one at a time under your name.
+  roles: ["AI Engineer", "Web Designer", "Web Developer", "Coffee Addict", "Product Designer", "Brand Designer", "Professional Overthinker"],
   siteName: "Dheeraj Builds",
   seoDescription:
     "Appaji Dheeraj is an independent product & brand designer working across web design, web development and AI engineering. " +

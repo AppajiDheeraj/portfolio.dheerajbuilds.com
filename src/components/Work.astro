@@ -1,0 +1,45 @@
+---
+import { Image } from "astro:assets";
+import agentstack from "../assets/work/agentstack.jpg";
+import meetAi from "../assets/work/meet-ai.jpg";
+import sentinel from "../assets/work/sentinel.jpg";
+import agentstackIcon from "../assets/work/icons/agentstack.png";
+import meetAiIcon from "../assets/work/icons/meet-ai.svg";
+import sentinelIcon from "../assets/work/icons/sentinel.png";
+import Arrow from "../icons/arrow-up-right.svg";
+
+const projects = [
+  { title: "Sentinel", summary: "AI purchasing in Slack, with a spending limit", image: sentinel, icon: sentinelIcon, href: "https://sentinel-rouge-delta.vercel.app" },
+  { title: "AgentStack", summary: "200+ tools for AI engineers, in one directory", image: agentstack, icon: agentstackIcon, href: "https://agentstack.dheerajbuilds.com" },
+  { title: "Meet.AI", summary: "Meetings with AI agents you create", image: meetAi, icon: meetAiIcon, href: "https://meetai-pearl.vercel.app" },
+];
+---
+
+<ul class="grid gap-10 desktop:gap-14">
+  {
+    projects.map(({ title, summary, image, icon, href }, i) => (
+      <li>
+        <a class="group press block rounded-[10px]" href={href} target="_blank" rel="noopener">
+          <div class="relative overflow-hidden rounded-[10px] bg-surface after:absolute after:inset-0 after:rounded-[inherit] after:border after:border-divider">
+            <Image
+              src={image}
+              alt=""
+              loading={i === 0 ? "eager" : "lazy"}
+              widths={[640, 1056, 1650]}
+              sizes="(max-width: 860px) 100vw, 50vw"
+              class="h-auto w-full"
+            />
+          </div>
+          <div class="mt-3.5 flex items-center gap-3 text-sm tracking-[-0.01em]">
+            <img class="size-10 rounded-[10px] border border-divider bg-[white] object-contain" src={icon.src} alt="" width="40" height="40" loading="lazy" />
+            <p class="min-w-0 flex-1">
+              <span class="block font-medium text-heading">{title}</span>
+              {summary}
+            </p>
+            <Arrow class="size-4 flex-none text-note group-hover:text-heading" />
+          </div>
+        </a>
+      </li>
+    ))
+  }
+</ul>

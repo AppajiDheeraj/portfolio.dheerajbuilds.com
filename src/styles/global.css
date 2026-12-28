@@ -21,6 +21,13 @@
   size-adjust: 106%;
 }
 
+@font-face {
+  font-family: "Geist Fallback";
+  src: local("Arial Bold"), local("Roboto Bold");
+  font-weight: 600;
+  size-adjust: 99.6%;
+}
+
 /* Every color is light-dark(light, dark). */
 @theme {
   --font-*: initial;

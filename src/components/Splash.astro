@@ -1,14 +1,14 @@
 ---
-// First-visit intro: "I'm (portrait) Dheeraj" shows in the middle of the screen, then the
+// Page-load intro: "I'm (portrait) Dheeraj" shows in the middle of the screen, then the
 // portrait and name fly to their place on the page. They are the page's own elements.
 ---
 
 {/*
-  Runs before the first paint. Plays once per visitor, and never with reduced motion.
+  Runs before the first paint on every page load, and never with reduced motion.
   If the intro hasn't started after 4 seconds, the page shows without it.
 */}
 <script is:inline>
-  if (!localStorage.splash && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
     const { dataset } = document.documentElement;
     dataset.splash = "";
     setTimeout(() => dataset.splash || delete dataset.splash, 4000);
@@ -34,7 +34,8 @@
       background: var(--color-page);
       color: var(--color-heading);
       font-size: min(52px, 9.5vw);
-      font-weight: 500;
+      font-weight: 600; /* same as the name */
+      letter-spacing: -0.025em;
       line-height: 1;
     }
 
@@ -63,7 +64,8 @@
 
     #avatar,
     #name,
-    #handle {
+    #role,
+    #cup {
       position: relative;
       z-index: 1001;
     }
@@ -76,7 +78,8 @@
     #splash-im,
     #avatar,
     #name,
-    #handle {
+    #role,
+    #cup {
       opacity: 0;
     }
 
@@ -96,8 +99,8 @@
 
 <script>
   const root = document.documentElement;
-  const [splash, dots, im, avatar, name, firstName, lastName, handle] = [
-    "splash", "splash-dots", "splash-im", "avatar", "name", "first-name", "last-name", "handle",
+  const [splash, dots, im, avatar, name, firstName, lastName, role, cup] = [
+    "splash", "splash-dots", "splash-im", "avatar", "name", "first-name", "last-name", "role", "cup",
   ].map((id) => document.getElementById(id));
   const portrait = avatar.querySelector("img");
 
@@ -141,7 +144,6 @@
     }
     if (!("splash" in root.dataset)) return;
     root.dataset.splash = "playing";
-    localStorage.splash = "1";
     for (const type of ["pointerdown", "keydown", "wheel", "touchmove"]) {
       addEventListener(type, finish, { signal: skip.signal, passive: true });
     }
@@ -184,7 +186,7 @@
     animate(portrait, { transform: [closeUp, "none"] }, FLIGHT, 0, EASE_FLIGHT);
     animate(name, { transform: [nameFrom, "none"] }, FLIGHT, 40, EASE_FLIGHT);
     animate(firstName, { opacity: [0, 1] }, FADE, 380, "ease-out");
-    animate(handle, { opacity: [0, 1] }, 180, 640, "ease-out");
+    for (const element of [role, cup]) animate(element, { opacity: [0, 1] }, 180, 600, "ease-out");
     await animate(splash, { opacity: [1, 0] }, 300, 520, "ease-out");
     finish();
   }

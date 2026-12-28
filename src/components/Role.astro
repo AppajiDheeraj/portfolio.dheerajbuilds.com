@@ -1,0 +1,47 @@
+---
+// What you do, one role at a time. Hovering pauses it.
+import { profile } from "../profile";
+
+const { roles } = profile;
+---
+
+<p id="role" class="text-base/5.5 tracking-[-0.01em]">
+  <span class="sr-only">{roles.join(", ")}</span>
+  <span class="current inline-block whitespace-nowrap" data-roles={roles.join("|")} aria-hidden="true">{roles[0]}</span>
+</p>
+
+<style>
+  /* The text is a window onto this gradient, so moving it sweeps a highlight across the letters. */
+  .current {
+    background: linear-gradient(90deg, var(--color-body) 40%, var(--color-heading) 50%, var(--color-body) 60%) 100% / 300%;
+    background-clip: text;
+    color: transparent;
+  }
+</style>
+
+<script>
+  const HOLD = 3000;
+  const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
+
+  const current = document.querySelector<HTMLElement>("#role .current")!;
+  const roles = current.dataset.roles!.split("|");
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let index = 0;
+
+  async function next() {
+    const introPlaying = "splash" in document.documentElement.dataset;
+    if (document.hidden || introPlaying || reducedMotion.matches || current.matches(":hover")) return;
+
+    const shown = { opacity: 1, transform: "none", filter: "blur(0)" };
+    const above = { opacity: 0, transform: "translateY(-4px)", filter: "blur(2px)" };
+    const below = { ...above, transform: "translateY(4px)" };
+
+    await current.animate([shown, above], { duration: 150, easing: EASE_OUT }).finished;
+    index = (index + 1) % roles.length;
+    current.textContent = roles[index];
+    current.animate([below, shown], { duration: 250, easing: EASE_OUT });
+    current.animate({ backgroundPosition: ["100%", "0%"] }, { duration: 1500, easing: "linear" });
+  }
+
+  setInterval(next, HOLD);
+</script>

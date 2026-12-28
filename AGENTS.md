@@ -6,7 +6,7 @@ Appaji Dheeraj's personal portfolio at dheerajbuilds.com. It is one screen with 
 
 ## Stack
 
-- Astro 7, static output, Tailwind CSS 4. No React and no UI framework.
+- Astro 7, static output, Tailwind CSS 4. No React and no UI framework (React is installed only for the temporary Agentation toolbar, see "Before launch").
 - Keep it simple: one `.astro` file per part of the page, holding its own markup, styles and script. Prefer what the browser and Astro already do over new code or packages.
 - Identity and links live in `src/profile.ts`. Change them there, not in markup. `public/llms.txt` is plain text, so update it by hand when they change.
 - Colors live in `src/styles/global.css`, each as `light-dark(light, dark)`, and become Tailwind classes such as `text-heading`. The theme is `<html data-theme>`.
@@ -51,6 +51,16 @@ Invoke these by name (`/skill` in Claude Code, `$skill` in Codex) at the matchin
 Project servers are in `.mcp.json` (Claude Code) and `.codex/config.toml` (Codex). Keep the two in sync.
 
 - `chrome-devtools`: drive a real Chrome to screenshot, inspect, and check console and performance.
+
+## Before launch
+
+Agentation is a temporary feedback toolbar that only loads in `npm run dev`. When the owner says the project is finished, remind them and remove it:
+
+1. `npm uninstall agentation react react-dom @types/react @types/react-dom`
+2. Delete `src/agentation.ts` and the `<script>` that imports it in `src/layouts/Layout.astro`.
+3. Delete this section, the React note under "Stack", and the item in the README roadmap.
+
+Until then, when the owner says they left feedback, read the pending Agentation notes first.
 
 ## Commits
 

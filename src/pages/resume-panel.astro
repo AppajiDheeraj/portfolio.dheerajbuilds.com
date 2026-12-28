@@ -1,0 +1,91 @@
+---
+// What the "resume" link opens. It is a page of its own, without <html>, so Bio.astro can
+// fetch it after the home page has loaded. A short version of the PDF; keep the two in step.
+import type { ImageMetadata } from "astro";
+import { Image } from "astro:assets";
+import Button from "../components/Button.astro";
+import ArrowDown from "../icons/arrow-down.svg";
+import Close from "../icons/close.svg";
+import { profile } from "../profile";
+import styles from "../styles/resume.css?inline";
+
+export const partial = true;
+
+const { links, school } = profile;
+const [praxon] = profile.work;
+const [natwest] = profile.upcoming;
+const [iet, wec, tedx] = profile.campus;
+const logos = import.meta.glob<ImageMetadata>("../assets/*", { eager: true, import: "default" });
+
+const experience = [
+  { ...natwest, inset: false, role: "Intern", dates: "Upcoming" },
+  { ...praxon, role: "Frontend Web Developer Intern", dates: "2025 – 2026" },
+  { ...tedx, inset: false, role: "Web Developer, UI/UX Designer", dates: "Since 2025" },
+  { ...iet, role: "Webmaster, Web Developer", dates: "Since 2025" },
+  { ...wec, inset: false, role: "Web Developer", dates: "Since 2025" },
+];
+
+// Each logo is a <symbol> in public/stack.svg, named after the tool in lowercase letters.
+const stack = [
+  "Figma", "TypeScript", "Next.js",
+  "React", "Tailwind CSS", "Astro",
+  "Node.js", "PostgreSQL", "Docker",
+  "Go", "Python", "Google ADK",
+];
+const symbol = (tool: string) => `/stack.svg#${tool.toLowerCase().replace(/[^a-z]/g, "")}`;
+---
+
+<style is:inline set:html={styles}></style>
+
+<dialog id="resume-panel" aria-labelledby="resume-title" tabindex="-1">
+  <div class="resume">
+    <header>
+      <h2 id="resume-title">Resume</h2>
+      <Button href={links.resumeDownload} primary>
+        <ArrowDown width="14" height="14" />
+        Download PDF
+      </Button>
+      <form method="dialog">
+        <button class="resume-close press" aria-label="Close"><Close width="18" height="18" /></button>
+      </form>
+    </header>
+
+    <section>
+      <h3>Experience</h3>
+      <ul class="roles">
+        {
+          experience.map(({ name, href, logo, inset, role, dates }) => (
+            <li>
+              <Image class:list={["role-logo", { inset }]} src={logos[`../assets/${logo}`]} width={80} height={80} fit="inside" alt="" />
+              <a class="press" href={href} target="_blank" rel="noopener">{name}</a>
+              <span class="dates">{dates}</span>
+              <p>{role}</p>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <div class="resume-side">
+      <section>
+        <h3>Education</h3>
+        <a class="press" href={school.href} target="_blank" rel="noopener">{school.name}</a>
+        <p>B.Tech, Computer Science, 2024 – 2028</p>
+      </section>
+
+      <section>
+        <h3>Stack</h3>
+        <ul class="stack-list">
+          {
+            stack.map((tool) => (
+              <li>
+                <svg width="16" height="16" fill="currentColor" aria-hidden="true"><use href={symbol(tool)} /></svg>
+                {tool}
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+    </div>
+  </div>
+</dialog>

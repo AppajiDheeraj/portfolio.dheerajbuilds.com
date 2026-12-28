@@ -1,0 +1,221 @@
+/* The resume, laid straight onto the blurred page. Loaded with src/pages/resume-panel.astro. */
+
+#resume-panel {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  outline: none;
+  overflow-y: auto; /* only very short screens need it */
+  overscroll-behavior: contain;
+  background: none;
+  color: var(--color-body);
+  font-size: 15px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+
+  /* Stays on screen until the fade out is done. */
+  &,
+  &::backdrop {
+    transition: 220ms var(--ease-out) allow-discrete;
+    transition-property: opacity, display, overlay;
+    opacity: 0;
+  }
+
+  &::backdrop {
+    /* Dark screenshots show through a light page more than the other way around. */
+    background: light-dark(
+      color-mix(in srgb, var(--color-page) 96%, transparent),
+      color-mix(in srgb, var(--color-page) 90%, transparent)
+    );
+    backdrop-filter: blur(20px);
+  }
+
+  &[open] {
+    display: grid;
+  }
+
+  &[open],
+  &[open]::backdrop {
+    opacity: 1;
+    transition-duration: 320ms;
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  h3 {
+    margin-bottom: 20px;
+    font-size: 14px;
+    font-weight: 400;
+  }
+
+  section a {
+    display: block;
+    width: fit-content;
+    color: var(--color-heading);
+    font-weight: 500;
+    text-decoration: underline 1.5px transparent;
+    text-underline-offset: 4px;
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        text-decoration-color: var(--color-hairline);
+      }
+    }
+  }
+}
+
+/* The page behind stays put. */
+html:has(#resume-panel[open]) {
+  overflow: hidden;
+}
+
+.resume {
+  display: grid;
+  gap: 32px;
+  width: min(100%, 480px);
+  margin: auto;
+  padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+
+  > header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  h2 {
+    flex: 1;
+    color: var(--color-heading);
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  @media (width > 860px) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr);
+    gap: 64px 96px;
+    width: min(100%, 1040px);
+    padding-inline: 40px;
+
+    > header {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+/* Each part settles into place just after the one before it. */
+.resume > * {
+  transition: translate 420ms var(--ease-out);
+
+  [open] > & {
+    translate: 0;
+
+    @starting-style {
+      translate: 0 12px;
+    }
+  }
+
+  &:nth-child(2) {
+    transition-delay: 40ms;
+  }
+
+  &:nth-child(3) {
+    transition-delay: 80ms;
+  }
+}
+
+.resume-close {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-right: -11px; /* lines the cross up with the column edge */
+  border-radius: 50%;
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: var(--color-surface-hover);
+      color: var(--color-heading);
+    }
+  }
+}
+
+.roles {
+  display: grid;
+  gap: 20px;
+
+  li {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    column-gap: 14px;
+    align-items: center;
+  }
+
+  p {
+    grid-column: 2 / -1;
+  }
+}
+
+.role-logo {
+  grid-row: span 2;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: white;
+  box-shadow: 0 0 0 1px var(--color-divider);
+  object-fit: cover;
+
+  &.inset {
+    padding: 5px;
+    object-fit: contain;
+  }
+}
+
+.dates {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.resume-side {
+  display: grid;
+  gap: 32px;
+  align-content: start;
+
+  @media (width > 860px) {
+    gap: 48px;
+  }
+}
+
+.stack-list {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: 18px 12px;
+  color: var(--color-heading);
+  font-size: 14px;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    white-space: nowrap;
+  }
+}
+
+@media (width <= 860px) {
+  #resume-panel h3 {
+    margin-bottom: 14px;
+  }
+
+  .roles {
+    gap: 16px;
+  }
+
+  .stack-list {
+    gap: 14px 12px;
+  }
+}

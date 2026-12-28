@@ -5,10 +5,12 @@ import X from "../icons/x.svg";
 import { profile } from "../profile";
 import BookCall from "./BookCall.astro";
 import Button from "./Button.astro";
+import Cup from "./Cup.astro";
 import HandNote from "./HandNote.astro";
+import Role from "./Role.astro";
 import ThemeToggle from "./ThemeToggle.astro";
 
-const { links, handle } = profile;
+const { links } = profile;
 const [firstName, lastName] = profile.name.split(" ");
 // Padding makes the links 24px tall to tap; the negative margin keeps the text in place.
 const link = "inline-block rounded-xs focus-visible:outline-offset-2";
@@ -34,15 +36,16 @@ const link = "inline-block rounded-xs focus-visible:outline-offset-2";
       <HandNote />
     </div>
     <div class="grid justify-items-start gap-1.25">
-      <h1 id="name" class="text-sm/4.5 font-medium text-heading">
-        <a class={`${link} -my-0.75 py-0.75`} href={links.linkedin} target="_blank" rel="noopener">
-          <span id="first-name">{firstName}</span>
-          <span id="last-name" class="inline-block">{lastName}</span>
-        </a>
-      </h1>
-      <p id="handle" class="text-xs">
-        <a class={`${link} -mt-0.5 -mb-1.5 pt-0.5 pb-1.5`} href={links.twitter} target="_blank" rel="noopener">@{handle.toLowerCase()}</a>
-      </p>
+      <div class="flex items-center gap-2">
+        <h1 id="name" class="text-2xl/8 font-semibold tracking-[-0.025em] text-heading">
+          <a class={`${link} -my-0.75 py-0.75`} href={links.linkedin} target="_blank" rel="noopener">
+            <span id="first-name">{firstName}</span>
+            <span id="last-name" class="inline-block">{lastName}</span>
+          </a>
+        </h1>
+        <Cup />
+      </div>
+      <Role />
     </div>
   </div>
   <ThemeToggle />
