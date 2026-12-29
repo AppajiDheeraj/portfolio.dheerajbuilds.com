@@ -33,8 +33,8 @@ export default defineConfig({
       cssVariable: "--font-hand",
       styles: ["normal"],
       fallbacks: ["sans-serif"],
-      // Only the letters in HandNote.astro are downloaded.
-      options: { experimental: { glyphs: [..."Okay Obsessed with details"] } },
+      // Only the letters in HandNote.astro and the note in resume-panel.astro are downloaded.
+      options: { experimental: { glyphs: [..."Okay Obsessed with details grab the formal PDF"] } },
     },
   ],
 });

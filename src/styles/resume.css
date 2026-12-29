@@ -34,6 +34,11 @@
     display: grid;
   }
 
+  /* While it fades out, clicks already reach the page. */
+  &:not([open]) * {
+    pointer-events: none;
+  }
+
   &[open],
   &[open]::backdrop {
     opacity: 1;
@@ -57,7 +62,7 @@
     text-underline-offset: 4px;
 
     @media (hover: hover) and (pointer: fine) {
-      &:hover {
+      .resume:not(:has(.loose)) &:hover {
         text-decoration-color: var(--color-hairline);
       }
     }
@@ -95,51 +100,241 @@ html:has(#resume-panel[open]) {
     gap: 12px;
   }
 
-  /* Labels on the left, everything else on one shared edge. Tightens up on short screens. */
   @media (width > 860px) {
-    gap: clamp(24px, 4.5dvh, 40px);
-    width: 100%;
-    max-width: 848px;
-
-    > header {
-      margin-bottom: 12px;
-    }
+    gap: clamp(32px, 5.8dvh, 52px);
+    width: min(100%, 1120px);
+    padding-inline: 40px;
 
     section {
-      grid-template-columns: 136px minmax(0, 1fr);
-      gap: 0;
-      align-items: baseline;
+      gap: 18px;
     }
   }
 }
 
-/* Each part settles into place just after the one before it. */
-.resume > * {
-  transition: translate 420ms var(--ease-out);
+/* Experience on one side, education and stack on the other. One under the other on a phone. */
+.columns {
+  display: grid;
+  gap: 24px;
 
-  [open] > & {
-    translate: 0;
+  > div {
+    display: grid;
+    gap: 24px;
+    align-content: start;
 
-    @starting-style {
-      translate: 0 12px;
+    /* The right side settles into place just after the left. The header stays still: moving it
+       would also move the download button while it flies across the screen. */
+    transition: translate 420ms var(--ease-out);
+
+    [open] & {
+      @starting-style {
+        translate: 0 12px;
+      }
     }
   }
 
-  &:nth-child(2) {
-    transition-delay: 40ms;
+  > div + div {
+    transition-delay: 60ms;
   }
 
-  &:nth-child(3) {
-    transition-delay: 75ms;
+  @media (width > 860px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(48px, 6.7vw, 96px);
+
+    > div {
+      gap: 44px;
+    }
+  }
+}
+
+.pen-note {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-note);
+  font: 1.125rem / 1 var(--font-hand), cursive;
+  white-space: nowrap;
+  rotate: -2deg;
+  user-select: none;
+  animation: pen-write 500ms var(--ease-out) 260ms backwards;
+
+  svg {
+    width: 28px;
+    margin-top: 6px;
   }
 
-  &:nth-child(4) {
-    transition-delay: 105ms;
+  path {
+    stroke-dasharray: 1 2;
+    animation: pen-draw 300ms var(--ease-out) 620ms backwards;
   }
 
-  &:nth-child(5) {
-    transition-delay: 130ms;
+  path + path {
+    animation-delay: 860ms;
+    animation-duration: 180ms;
   }
+
+  @media (width > 860px) {
+    font-size: 1.375rem;
+
+    svg {
+      width: 34px;
+    }
+  }
+}
+
+@keyframes pen-write {
+  from {
+    clip-path: inset(-6px 100% -6px 0);
+  }
+  to {
+    clip-path: inset(-6px -8px -6px 0);
+  }
+}
+
+@keyframes pen-draw {
+  from {
+    stroke-dashoffset: 1.2;
+  }
+}
+
+/* The ring behind the button. It only shows once the button is pulled out, so the slingshot stays a surprise. */
+.socket {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin: -6px; /* takes up no more room than the button */
+  border-radius: 50%;
+  transition: background-color 160ms var(--ease-out);
+
+  &:has(.loose) {
+    background: var(--color-surface-hover);
+  }
+
+  a {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    transition: scale 160ms var(--ease-out);
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        scale: 1.06;
+      }
+    }
+
+    &:active {
+      scale: 0.97;
+    }
+
+    /* 44px to touch. */
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -2px;
+      border-radius: 50%;
+    }
+
+    .tray {
+      transition: opacity 120ms;
+    }
+
+    /* Out of the socket: slingshot.ts places it on the screen. */
+    &.loose {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 1;
+      scale: none;
+      cursor: grabbing;
+    }
+
+    /* Only the arrow is left, to aim with. */
+    &.aiming .tray {
+      opacity: 0;
+    }
+  }
+}
+
+.pit {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Behind the text, so it doesn't cover the handwritten note. */
+.band {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  fill: var(--color-surface-hover);
+  pointer-events: none;
+}
+
+/* slingshot.ts moves these with translate, rotate and transform. That leaves scale and opacity for here. */
+.tool-ball {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--color-divider);
+  border-radius: 50%;
+  background: var(--color-surface) padding-box;
+  color: var(--color-heading);
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: 160ms var(--ease-out);
+  transition-property: scale, opacity, background-color;
+
+  @starting-style {
+    scale: 0.5;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background-color: var(--color-surface-hover);
+    }
+  }
+
+  &.held {
+    z-index: 1;
+    background-color: var(--color-surface-hover);
+    scale: 1.12;
+    cursor: grabbing;
+  }
+
+  &.fading {
+    opacity: 0;
+    transition: opacity 400ms ease 900ms;
+  }
+}
+
+.spark {
+  position: absolute;
+  top: -1px;
+  left: -5px;
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-heading);
+  opacity: 0;
 }
 
 .resume-close {
@@ -205,13 +400,13 @@ html:has(#resume-panel[open]) {
     text-wrap: pretty;
   }
 
-  /* Pointing at one row quiets the others. */
+  /* Pointing at one row quiets the others. Not while the button is flying about. */
   @media (hover: hover) and (pointer: fine) {
-    .resume:has(.roles li:hover) & li:not(:hover) {
+    .resume:has(.roles li:hover):not(:has(.loose)) & li:not(:hover) {
       opacity: 0.4;
     }
 
-    li:hover .role-logo {
+    .resume:not(:has(.loose)) & li:hover .role-logo {
       rotate: -8deg;
       scale: 1.1;
     }
@@ -246,15 +441,22 @@ html:has(#resume-panel[open]) {
 
 .stack {
   display: grid;
-  gap: 12px;
+  gap: 14px;
 
-  ul {
+  > div {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px 20px;
+    gap: 8px 20px;
+    padding-left: 103px;
   }
 
-  li {
+  /* Sits in the padding, so tools that wrap line up with the other tools. */
+  dt {
+    width: 83px;
+    margin-left: -103px;
+  }
+
+  dd {
     display: flex;
     align-items: center;
     gap: 7px;
@@ -286,8 +488,12 @@ html:has(#resume-panel[open]) {
     flex-wrap: wrap;
     gap: 12px 16px;
 
-    ul {
+    > div {
       display: contents;
+    }
+
+    dt {
+      display: none;
     }
   }
 }
