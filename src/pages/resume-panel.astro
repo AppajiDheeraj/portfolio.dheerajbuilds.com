@@ -6,6 +6,7 @@ import { Image } from "astro:assets";
 import Button from "../components/Button.astro";
 import ArrowDown from "../icons/arrow-down.svg";
 import Close from "../icons/close.svg";
+import GraduationCap from "../icons/graduation-cap.svg";
 import { profile } from "../profile";
 import styles from "../styles/resume.css?inline";
 
@@ -17,43 +18,28 @@ const [natwest] = profile.upcoming;
 const [iet, wec, tedx] = profile.campus;
 const logos = import.meta.glob<ImageMetadata>("../assets/*", { eager: true, import: "default" });
 
-const experience = [
-  { ...natwest, inset: false, role: "Intern", dates: "Upcoming" },
-  {
-    ...praxon,
-    role: "Frontend Intern",
-    dates: "2025 – 2026",
-    summary: "Built responsive sign-in and dashboard screens, plus reusable components for HR and time tracking.",
-  },
-  {
-    ...tedx,
-    inset: false,
-    role: "UI/UX Designer, Developer",
-    dates: "2025 – Now",
-    summary: "Helped design and build the TEDxNITK website.",
-  },
-  {
-    ...iet,
-    role: "Webmaster, Developer",
-    dates: "2025 – Now",
-    summary: "Revamped the IET NITK website and built a CTF platform used by 60+ teams.",
-  },
-  {
-    ...wec,
-    inset: false,
-    role: "Web Developer",
-    dates: "2025 – Now",
-    summary: "Building one place to monitor and manage remote Docker hosts.",
-  },
-];
-
-// Each logo is a <symbol> in public/stack.svg, named after the tool in lowercase letters.
-const stack = {
-  "Design & AI": ["Figma", "PyTorch", "LiveKit"],
-  Frontend: ["Next.js", "React", "Tailwind CSS", "Astro"],
-  Backend: ["Node.js", "FastAPI", "PostgreSQL", "Docker"],
-  Languages: ["TypeScript", "Go", "Python", "Java"],
+// `result` is one short phrase, so each entry stays on two lines.
+const sections = {
+  Work: [
+    { ...natwest, role: "Intern", dates: "Upcoming" },
+    { ...praxon, role: "Frontend Intern", result: "Built sign-in, dashboards and HR components", dates: "2025 – 2026" },
+  ],
+  Campus: [
+    { ...tedx, role: "UI/UX Designer, Developer", result: "Helped design and build the site", dates: "2025 – Now" },
+    { ...iet, role: "Webmaster, Developer", result: "Built a CTF platform for 60+ teams", dates: "2025 – Now" },
+    { ...wec, role: "Web Developer", result: "One place to manage remote Docker hosts", dates: "2025 – Now" },
+  ],
+  Education: [{ ...school, role: "B.Tech, Computer Science", dates: "2024 – 2028" }],
 };
+
+// One line each: design and AI, frontend, backend, languages.
+// Each logo is a <symbol> in public/stack.svg, named after the tool in lowercase letters.
+const stack = [
+  ["Figma", "PyTorch", "LiveKit"],
+  ["Next.js", "React", "Tailwind CSS", "Astro"],
+  ["Node.js", "FastAPI", "PostgreSQL", "Docker"],
+  ["TypeScript", "Go", "Python", "Java"],
+];
 const symbol = (tool: string) => `/stack.svg#${tool.toLowerCase().replace(/[^a-z]/g, "")}`;
 ---
 
@@ -72,50 +58,44 @@ const symbol = (tool: string) => `/stack.svg#${tool.toLowerCase().replace(/[^a-z
       </form>
     </header>
 
+    {
+      Object.entries(sections).map(([title, entries]) => (
+        <section>
+          <h3>{title}</h3>
+          <ul class="roles">
+            {entries.map(({ name, href, logo, inset, role, result, dates }: Record<string, any>) => (
+              <li>
+                {logo ? (
+                  <Image class:list={["role-logo", { inset }]} src={logos[`../assets/${logo}`]} width={56} height={56} fit="inside" alt="" />
+                ) : (
+                  <span class="role-logo cap"><GraduationCap width="16" height="16" /></span>
+                )}
+                <a href={href} target="_blank" rel="noopener">{name}</a>
+                <span class="dates">{dates}</span>
+                <p>{role}{result && <span class="result">. {result}</span>}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))
+    }
+
     <section>
-      <h3>Experience</h3>
-      <ul class="roles">
+      <h3>Stack</h3>
+      <div class="stack">
         {
-          experience.map(({ name, href, logo, inset, role, dates, summary }: Record<string, any>) => (
-            <li>
-              <Image class:list={["role-logo", { inset }]} src={logos[`../assets/${logo}`]} width={40} height={40} fit="inside" alt="" />
-              <a href={href} target="_blank" rel="noopener">{name}</a>
-              <span class="role">{role}</span>
-              <span class="dates">{dates}</span>
-              {summary && <p>{summary}</p>}
-            </li>
+          stack.map((tools) => (
+            <ul>
+              {tools.map((tool) => (
+                <li>
+                  <svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href={symbol(tool)} /></svg>
+                  {tool}
+                </li>
+              ))}
+            </ul>
           ))
         }
-      </ul>
+      </div>
     </section>
-
-    <div class="resume-side">
-      <section>
-        <h3>Education</h3>
-        <a href={school.href} target="_blank" rel="noopener">{school.name}</a>
-        <p>B.Tech, Computer Science, 2024 – 2028</p>
-      </section>
-
-      <section>
-        <h3>Stack</h3>
-        <dl class="stack-list">
-          {
-            Object.entries(stack).map(([group, tools]) => (
-              <div>
-                <dt>{group}</dt>
-                <dd>
-                  {tools.map((tool) => (
-                    <span class="chip">
-                      <svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href={symbol(tool)} /></svg>
-                      {tool}
-                    </span>
-                  ))}
-                </dd>
-              </div>
-            ))
-          }
-        </dl>
-      </section>
-    </div>
   </div>
 </dialog>
