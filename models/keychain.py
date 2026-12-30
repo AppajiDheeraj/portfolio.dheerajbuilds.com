@@ -508,7 +508,7 @@ def face():
     if sum(p.dot(n) for p, n in zip(rim, normals)) - sum(Vector((size / 2, size / 2)).dot(n) for n in normals) < 0:
         normals = [-n for n in normals]
 
-    # The front: the rim and a honeycomb of points inside it, closer together on the glasses.
+    # The front: the rim and a honeycomb of points inside it.
     solid = blur(inside, 9) > 0.93
     points = list(rim)
     step = 0.15 / unit

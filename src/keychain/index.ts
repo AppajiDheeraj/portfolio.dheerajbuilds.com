@@ -33,11 +33,12 @@ async function start() {
     fetch("/404/face.webp").then((file) => file.blob()).then(createImageBitmap),
   ]);
   const world = hang(JSON.parse(stage.dataset.rest));
-  if (!calm) for (const body of world.bodies) body.speed = [9, 0, 0]; // a gentle swing says it's real
   const scene = new Scene(canvas, world, shapes, picture);
   canvas.addEventListener("webglcontextlost", fail, { signal });
   await scene.ready();
   if (signal.aborted || !page.dataset.keychain) return; // too late: the page gave up waiting, and must not jump
+  calm = lessMotion.matches; // it may have changed while loading
+  if (!calm) for (const body of world.bodies) body.speed = [9, 0, 0]; // a gentle swing says it's real
   const gate = new Gate();
   let width = 0, height = 0, left = 0, frame = 0, last = 0;
 
@@ -106,11 +107,12 @@ async function start() {
     for (const { body, middle, miss } of balls(charms.find(({ name }) => name === "x")!.body))
       if (miss < 0 && middle < nearest) [nearest, best] = [middle, { body, at: add(from, along, middle) }];
     if (best) return best;
-    // Then a little around them, as they have gaps and fingers aren't exact.
-    nearest = 0.6;
-    for (const { body, middle, miss } of solids.flatMap(({ body }) => balls(body)))
-      if (miss < nearest) [nearest, best] = [miss, { body, at: add(from, along, middle) }];
-    return best;
+    // Then a little around them, as they have gaps and fingers aren't exact. Of those right under the pointer, the front one.
+    const [near] = solids
+      .flatMap(({ body }) => balls(body))
+      .filter(({ miss }) => miss < 0.6)
+      .sort((a, b) => Math.max(a.miss, 0) - Math.max(b.miss, 0) || a.middle - b.middle);
+    return near && { body: near.body, at: add(from, along, near.middle) };
   };
   // Is it the gate? It is thin, so a little beside it counts too.
   const onGate = ({ body, at }: { body: Body; at: Vec }) => {
