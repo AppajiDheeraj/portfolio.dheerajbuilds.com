@@ -343,7 +343,10 @@ const textButton = "press inline-block text-on-primary underline decoration-popu
   button.addEventListener("click", () => setOpen(true));
   prevButton.addEventListener("click", () => changeMonth(-1));
   nextButton.addEventListener("click", () => changeMonth(1));
-  $("book-back").addEventListener("click", () => show(step === "details" ? "time" : "day"));
+  $("book-back").addEventListener("click", () => {
+    // The last time of a day may just have been taken.
+    show(step === "details" && slots[day].length ? "time" : "day");
+  });
   $("book-retry").querySelector("button").addEventListener("click", loadSlots);
   for (const close of panel.querySelectorAll("[data-close]")) close.addEventListener("click", () => setOpen(false));
 
