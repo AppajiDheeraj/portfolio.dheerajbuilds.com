@@ -101,9 +101,9 @@ const symbol = (tool: string) => `/stack.svg#${tool.toLowerCase().replace(/[^a-z
                     <li class="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline">
                       <Image
                         class:list={[
-                          "row-span-2 mr-3 size-7 self-center rounded-lg border border-divider bg-[white] bg-clip-padding",
-                          inset ? "object-contain p-0.5" : "object-cover",
-                          emblem && "emblem p-px",
+                          "row-span-2 mr-3 size-7 self-center",
+                          emblem ? "emblem object-contain" : "rounded-lg border border-divider bg-logo bg-clip-padding",
+                          !emblem && (inset ? "object-contain p-0.5" : "object-cover"),
                         ]}
                         src={logos[`../assets/${logo}`]}
                         width={96}

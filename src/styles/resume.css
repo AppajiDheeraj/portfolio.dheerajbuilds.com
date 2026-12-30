@@ -174,9 +174,23 @@ html:has(#resume-panel[open]) {
 
 .roles {
   li,
-  img {
+  li > * {
     transition: 200ms var(--ease-out);
     transition-property: opacity, rotate, scale;
+  }
+
+  /* Keeps the link's row-wide hit area above the text while that fades back in. */
+  a {
+    z-index: 1;
+  }
+
+  li:has(a:active):not(:has(.emblem)) {
+    scale: 0.97;
+  }
+
+  /* Undoes that for the hit area, so a click near the edge doesn't slip off. */
+  a:active::after {
+    scale: 1.04;
   }
 
   /* The whole row opens the link, so the focus ring goes around the row too. */
@@ -202,7 +216,7 @@ html:has(#resume-panel[open]) {
       }
     }
 
-    .resume:has(.roles li:hover):not(:has(.loose)) & li:not(:hover) {
+    .resume:has(.roles li:hover):not(:has(.loose)) & li:not(:hover) > :not(.emblem) {
       opacity: 0.4;
     }
   }
