@@ -94,23 +94,21 @@ async function start() {
       const middle = dot(sub(body.at, from), along);
       [nearest, best] = [far, { body, at: add(from, along, Math.abs(middle - far) < 2 ? middle : far) }];
     }
+    // How far along the line each ball of a part is, and how far the line misses it.
+    const balls = (body: Body) =>
+      body.balls.map(({ r }, i) => {
+        const to = sub(add(body.at, body.ballArms()[i]), from);
+        const middle = dot(to, along);
+        return { body, middle, miss: length(sub(to, scale(along, middle))) - r };
+      });
     // The X is hollow, but its middle is still the X.
-    const { body: x } = charms.find(({ name }) => name === "x")!;
-    for (const ball of x.balls) {
-      const to = sub(add(x.at, turn(x.spin, ball.at)), from);
-      const middle = dot(to, along);
-      if (middle < nearest && length(sub(to, scale(along, middle))) < ball.r) [nearest, best] = [middle, { body: x, at: add(from, along, middle) }];
-    }
+    for (const { body, middle, miss } of balls(charms.find(({ name }) => name === "x")!.body))
+      if (miss < 0 && middle < nearest) [nearest, best] = [middle, { body, at: add(from, along, middle) }];
     if (best) return best;
     // Then a little around them, as they have gaps and fingers aren't exact.
     nearest = 0.6;
-    for (const { body } of solids)
-      for (const ball of body.balls) {
-        const to = sub(add(body.at, turn(body.spin, ball.at)), from);
-        const middle = dot(to, along);
-        const miss = length(sub(to, scale(along, middle))) - ball.r;
-        if (miss < nearest) [nearest, best] = [miss, { body, at: add(from, along, middle) }];
-      }
+    for (const { body, middle, miss } of solids.flatMap(({ body }) => balls(body)))
+      if (miss < nearest) [nearest, best] = [miss, { body, at: add(from, along, middle) }];
     return best;
   };
   // Is it the gate? It is thin, so a little beside it counts too.
@@ -122,13 +120,14 @@ async function start() {
   const linkOf = (body?: Body) => links.get(charms.find((charm) => charm.body === body)?.name ?? "");
 
   // Keeps each link's name and focus ring on its charm.
+  const rings = charms.filter(({ name }) => links.has(name)).map(({ name, body }) => {
+    const middle = scale(body.balls.reduce<Vec>((sum, ball) => add(sum, ball.at), [0, 0, 0]), 1 / body.balls.length);
+    return { link: links.get(name)!, body, middle, reach: Math.max(...body.balls.map((ball) => length(sub(ball.at, middle)) + ball.r)) };
+  });
   const labels = () => {
-    for (const { name, body } of charms) {
-      const link = links.get(name);
-      if (!link) continue;
-      const middle = scale(body.balls.reduce<Vec>((sum, ball) => add(sum, ball.at), [0, 0, 0]), 1 / body.balls.length);
+    for (const { link, body, middle, reach } of rings) {
       const at = scene.project(add(body.at, turn(body.spin, middle)), width, height);
-      const size = Math.max(...body.balls.map((ball) => length(sub(ball.at, middle)) + ball.r)) * at.k;
+      const size = reach * at.k;
       link.style.setProperty("--at", `${(left + at.x - size).toFixed(1)}px ${(at.y - size).toFixed(1)}px`);
       link.style.setProperty("--size", `${(size * 2).toFixed(1)}px`);
     }

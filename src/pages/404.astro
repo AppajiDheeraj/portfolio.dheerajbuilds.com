@@ -46,11 +46,11 @@ const charms = [
     </header>
 
     <div class="my-auto w-full">
-      <div class="stage" data-stage data-rest={JSON.stringify(rest)}>
-        <p class="number" aria-hidden="true">
-          <span>4</span><span class="slot" data-slot><span class="zero">0</span></span><span>4</span>
+      <div class="stage mb-8 select-none" data-stage data-rest={JSON.stringify(rest)}>
+        <p class="number flex items-start justify-center font-semibold whitespace-nowrap text-heading" aria-hidden="true">
+          <span>4</span><span class="slot relative grid flex-none justify-center" data-slot><span class="zero">0</span></span><span>4</span>
         </p>
-        <div class="view"><canvas aria-hidden="true"></canvas></div>
+        <div class="view pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 opacity-0"><canvas aria-hidden="true"></canvas></div>
       </div>
 
       <section class="grid justify-items-center gap-1.5 text-center">
@@ -60,10 +60,10 @@ const charms = [
         <p class="text-base/[1.6] tracking-[-0.01em] text-pretty">The link may be old, or the page has moved.</p>
       </section>
 
-      <nav class="links" aria-label="Keychain">
+      <nav class="links relative mt-2.5 flex justify-center" aria-label="Keychain">
         {
           charms.map(({ name, label, href }) => (
-            <a data-charm={name} href={href} draggable="false" {...(href !== "/" && { target: "_blank", rel: "noopener" })}>
+            <a class="press min-w-11 rounded-lg px-3 py-3.5 text-center text-sm/[1.2] text-heading" data-charm={name} href={href} draggable="false" {...(href !== "/" && { target: "_blank", rel: "noopener" })}>
               <span>{label}</span>
             </a>
           ))
@@ -85,9 +85,7 @@ const charms = [
   }
 
   .stage {
-    margin-bottom: 32px;
     padding-top: calc(var(--u) * 0.9);
-    user-select: none;
   }
 
   [data-keychain] .stage {
@@ -97,22 +95,12 @@ const charms = [
   }
 
   .number {
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
     height: calc(var(--u) * 7.8);
-    color: var(--color-heading);
     font-size: calc(var(--u) * 7.8 / 0.71); /* Geist's digits are 0.71 of the font size */
-    font-weight: 600;
     line-height: 0.71;
-    white-space: nowrap;
   }
 
   .slot {
-    position: relative;
-    flex: none;
-    display: grid;
-    justify-content: center;
     height: calc(var(--u) * 7.8);
   }
 
@@ -131,15 +119,9 @@ const charms = [
     opacity: 0;
   }
 
-  /* As wide as the charms can be pulled. */
+  /* As wide as the charms can be pulled. It ignores the pointer: the stage listens, so the text below stays selectable. */
   .view {
-    position: absolute;
-    inset-block: 0;
-    left: 50%;
     width: min(100%, var(--u) * 46);
-    translate: -50%;
-    opacity: 0;
-    pointer-events: none; /* the stage listens, so the text below stays selectable */
     transition: opacity 300ms var(--ease-out);
   }
 
@@ -163,28 +145,11 @@ const charms = [
     cursor: grabbing;
   }
 
-  .links {
-    position: relative;
-    display: flex;
-    justify-content: center;
-    margin-top: 10px;
-  }
-
-  .links a {
-    min-width: 44px;
-    padding: 14px 12px;
-    border-radius: 8px;
-    color: var(--color-heading);
-    font-size: 0.875rem;
-    line-height: 1.2;
-    text-align: center;
-  }
-
-  /* The charms are the links, and finding that out is the fun. The names only show on keyboard focus. */
   [data-keychain="loading"] .links {
     visibility: hidden; /* they have no place yet */
   }
 
+  /* The charms are the links, and finding that out is the fun. The names only show on keyboard focus. */
   [data-keychain] {
     .links {
       display: contents;

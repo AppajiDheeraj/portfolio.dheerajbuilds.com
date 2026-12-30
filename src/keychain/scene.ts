@@ -264,43 +264,34 @@ export class Scene {
       const [at, top] = [clasp.point(EYE), clasp.point([0, EYE[1] + 1, 0])];
       along(mesh, add(at, sub(top, at)), sub(at, sub(top, at)), 0, 1, ring, 0);
     });
-    charms.forEach(({ name, body, kind, links }, owner) => {
+    charms.forEach(({ name, body, kind, links, link }, owner) => {
       solid(name, body, owner);
-      const line = () => this.line(owner);
       if (kind === "chain" || kind === "fine") {
         const [first, rest] = kind === "chain" ? ["hoop", "link"] : ["finehoop", "fine"];
         for (let i = 0; i < links; i++)
           this.add(i ? rest : first, -1, (mesh) => {
-            const points = line();
+            const points = this.lines[owner];
             const quarter = i % 2 ? 0 : Math.PI / 2;
             along(mesh, points[i], points[i + 1], quarter + 0.1 * Math.sin(i * 7), 1, i ? body : ring, i ? 1.2 : 0); // the first one straddles the ring
           });
       } else {
         // Two strands, from round the ring to the eyelet.
-        const spacing = kind === "beads" ? 0.44 : 0.4;
-        const count = Math.round((links * charms[owner].link) / spacing);
-        const spread = kind === "beads" ? strandsOfBeads : strandsOfCord;
+        const beads = kind === "beads";
+        const spread = beads ? strandsOfBeads : strandsOfCord;
+        // The piece from step `i` to the next, on a path. Beads keep their shape, but cord stretches from `long`.
+        const piece = (i: number, long: number, path: (points: Vec[], step: number) => Vec) =>
+          this.add(beads ? "bead" : "cord", -1, (mesh) => {
+            const [a, b] = [i, i + 1].map((step) => path(this.lines[owner], step));
+            along(mesh, a, b, 0, beads ? 1 : length(sub(b, a)) / long, body);
+          });
         // Over the ring's wire, from the front strand to the back one.
-        const steps = kind === "beads" ? 3 : 8;
-        for (let i = 0; i < steps; i++)
-          this.add(kind === "beads" ? "bead" : "cord", -1, (mesh) => {
-            const points = line();
-            const [a, b] = [i, i + 1].map((k) => over(points, (k / steps) * Math.PI, spread));
-            along(mesh, a, b, 0, kind === "beads" ? 1 : length(sub(b, a)) / 0.36, body);
-          });
+        const steps = beads ? 3 : 8;
+        for (let i = 0; i < steps; i++) piece(i, 0.36, (points, step) => over(points, (step / steps) * Math.PI, spread));
+        const count = Math.round((links * link) / (beads ? 0.44 : 0.4));
         for (const side of [-1, 1])
-          for (let i = 0; i < count - (kind === "beads" && side > 0 ? 1 : 0); i++) // both strands end in the same bead
-            this.add(kind === "beads" ? "bead" : "cord", -1, (mesh) => {
-              const points = line();
-              const a = strand(points, i / count, side, spread);
-              const b = strand(points, (i + 1) / count, side, spread);
-              along(mesh, a, b, 0, kind === "beads" ? 1 : length(sub(b, a)) / 0.42, body);
-            });
-        if (kind === "cord")
-          this.add("crimp", -1, (mesh) => {
-            const points = line();
-            along(mesh, curve(points, 0.42), curve(points, 0.7), 0, 1, body);
-          });
+          for (let i = 0; i < count - (beads && side > 0 ? 1 : 0); i++) // both strands end in the same bead
+            piece(i, 0.42, (points, step) => strand(points, step / count, side, spread));
+        if (!beads) this.add("crimp", -1, (mesh) => along(mesh, curve(this.lines[owner], 0.42), curve(this.lines[owner], 0.7), 0, 1, body));
       }
     });
   }
@@ -324,11 +315,7 @@ export class Scene {
   }
   private strap: number[] = [0, 0];
 
-  // The chain's joints, from the ring to the charm.
-  private line(owner: number): Vec[] {
-    const { nodes, from, fromAt, to } = this.world.ropes[owner];
-    return [from.point(fromAt), ...nodes.map((node) => node.at), to.point([0, 0, 0])];
-  }
+  private lines: Vec[][] = []; // each chain's joints, from the ring to the charm
 
   // Lines the scene up with the page: `x, y` is the clasp's origin in CSS pixels, `unit` the size of one unit.
   resize(width: number, height: number, x: number, y: number, unit: number, dark: boolean) {
@@ -361,7 +348,8 @@ export class Scene {
       const p = add(body.at, turn(body.spin, at));
       this.program.uniforms.balls.value[i] = [...p, r];
     });
-    this.program.uniforms.touch.value = [...this.world.ropes.map(({ from, fromAt }) => from.point(fromAt)), clasp.point(EYE)];
+    this.lines = this.world.ropes.map(({ nodes, from, fromAt, to }) => [from.point(fromAt), ...nodes.map((node) => node.at), to.point([0, 0, 0])]);
+    this.program.uniforms.touch.value = [...this.lines.map(([top]) => top), clasp.point(EYE)];
 
     // The shadow only covers the charms and as far as it fades, as every pixel of it takes work.
     const balls = this.program.uniforms.balls.value as number[][];
