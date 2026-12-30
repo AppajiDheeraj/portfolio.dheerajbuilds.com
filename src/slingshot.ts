@@ -237,7 +237,7 @@ export function slingshot(panel: HTMLDialogElement) {
   }
 
   function tick(now: number) {
-    const dt = clamp((now - last) / 1000, 0.001, 0.033);
+    const dt = clamp((now - last) / 1000, 0.001, 0.1);
     last = now;
     freeze -= dt;
     landed = false;
@@ -248,7 +248,9 @@ export function slingshot(panel: HTMLDialogElement) {
         item.vx += ((item.toX - item.x) / dt - item.vx) * blend;
         item.vy += ((item.toY - item.y) / dt - item.vy) * blend;
       }
-      for (let left = 4; left > 0; left--) step(dt / 4, left);
+      // More steps in a longer frame, so a slow device drops frames instead of playing in slow motion.
+      const steps = Math.max(4, Math.ceil(dt / 0.005));
+      for (let left = steps; left > 0; left--) step(dt / steps, left);
     }
 
     if (state === "flying" && !ball.held) {
