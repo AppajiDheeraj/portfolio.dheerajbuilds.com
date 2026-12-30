@@ -70,13 +70,13 @@ const charms = [
 
 <style>
   main {
-    /* One unit of the 3D models. With some air, the keychain is 27.8 of them tall. */
-    --u: min((100svh - var(--around)) / 27.8, (100vw - 24px) / 20.5);
+    /* One unit of the 3D models. With some air, the keychain is 25.1 of them tall. */
+    --u: min((100svh - var(--around)) / 25.1, (100vw - 24px) / 20.5);
     --around: 176px; /* the header and the text */
   }
 
   .stage {
-    height: calc(var(--u) * 27.8);
+    height: calc(var(--u) * 25.1);
     padding-top: calc(var(--u) * 0.9);
     touch-action: pinch-zoom; /* dragging a charm must not scroll the page */
     user-select: none;
@@ -99,12 +99,19 @@ const charms = [
     left: calc(var(--u) * -0.11); /* the 4s have more space on their right */
     flex: none;
     width: calc(var(--u) * 5.95);
+    display: grid;
+    justify-content: center;
     height: calc(var(--u) * 7.8);
-    text-align: center;
   }
 
+  /* A plain 0 until the clasp takes its place. */
   .zero {
-    display: none;
+    scale: 0.88 1; /* the slot is a little narrower than the digit */
+    transition: opacity 200ms var(--ease-out);
+  }
+
+  [data-keychain="ready"] .zero {
+    opacity: 0;
   }
 
   /* Without the 3D: a plain 404. */
@@ -117,10 +124,6 @@ const charms = [
     .slot {
       left: 0;
       width: auto;
-    }
-
-    .zero {
-      display: inline;
     }
   }
 
@@ -142,6 +145,10 @@ const charms = [
 
   [data-over] {
     cursor: grab;
+
+    @media (prefers-reduced-motion: reduce) {
+      cursor: pointer; /* nothing moves, but the charms are still links */
+    }
   }
 
   [data-holding] {

@@ -5,6 +5,8 @@ import { cross } from "./physics";
 type Part = { name: string; vertices: number; triangles: number; scale: number };
 export type Shape = { position: Float32Array; normal: Float32Array; surface: Float32Array; index: Uint16Array };
 
+const length3 = (a: Float32Array, b: Float32Array) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
 export async function loadParts(url: string) {
   const file = await fetch(url);
   if (!file.ok) throw new Error(`${url}: ${file.status}`);
@@ -40,12 +42,18 @@ export async function loadParts(url: string) {
       for (const k of [0, 1, 2]) shape.position[i * 3 + k] = (xyz[k][i] / 16383) * scale;
       shape.surface.set([shade[i] / 63, material[i]], i * 2);
     }
-    // Which way each point faces: the average of its triangles, where bigger ones count more.
+    // Which way each point faces: the average of its triangles. Bigger ones and wider corners
+    // count more, so it doesn't matter which way a square was cut in two and reflections stay smooth.
     const { position, normal, index } = shape;
     for (let i = 0; i < index.length; i += 3) {
       const [a, b, c] = [0, 1, 2].map((k) => position.subarray(index[i + k] * 3, index[i + k] * 3 + 3));
       const out = cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]]);
-      for (const k of [0, 1, 2]) for (const axis of [0, 1, 2]) normal[index[i + k] * 3 + axis] += out[axis];
+      const sides = [length3(b, c), length3(c, a), length3(a, b)];
+      for (const k of [0, 1, 2]) {
+        const [far, one, two] = [sides[k], sides[(k + 1) % 3], sides[(k + 2) % 3]];
+        const corner = Math.acos(Math.max(-1, Math.min(1, (one * one + two * two - far * far) / (2 * one * two || 1))));
+        for (const axis of [0, 1, 2]) normal[index[i + k] * 3 + axis] += out[axis] * corner;
+      }
     }
     shapes[name] = shape;
   }

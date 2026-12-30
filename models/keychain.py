@@ -1,14 +1,14 @@
 # Builds every part of the 404 page's keychain in Blender and writes them to one file.
 # See models/README.md for how to run it.
 #
-# Units: the clasp's loop is 7.8 tall, the height of the 4s. X is right, Z is up, -Y faces the viewer.
+# Units: the 4s are 7.8 tall, and so is the clasp with its eye. X is right, Z is up, -Y faces the viewer.
 # Each part's origin is the point it hangs from.
 import gzip, json, math, os
 from math import cos, pi, sin
 
 import bmesh, bpy
 import numpy as np
-from mathutils import Matrix, Vector
+from mathutils import Euler, Matrix, Vector
 from mathutils.geometry import delaunay_2d_cdt, interpolate_bezier, tessellate_polygon
 from mathutils.bvhtree import BVHTree
 
@@ -241,32 +241,54 @@ def triangles(obj):
 # ---------------------------------------------------------------- parts
 
 def clasp():
-    r, wire, gate, slope, foot = 2.135, 0.39, -0.28, -0.36, -5.38
-    # The middle of the arc is the origin. The straight sides go down into the block.
-    upper = [(r, 0, foot * (1 - i / 3)) for i in range(3)] + arc(r, 0, pi, 64) + [(-r, 0, gate * i / 4) for i in range(1, 5)]
-    lower = [(-r, 0, gate - 0.035 + (foot - gate) * t) for t in (0, 0.03, 0.06, 0.1, 0.5, 1)]
+    r, wire, gate, slope, foot = 2.135, 0.39, -0.28, -0.36, -2.475
+    # The middle of the arc is the origin. The straight sides go down into the block, which lines up with the bar of the 4s.
+    upper = [(r, 0, foot * (1 - i / 24)) for i in range(24)] + arc(r, 0, pi, 64) + [(-r, 0, gate * i / 4) for i in range(1, 5)]
+    lower = [(-r, 0, gate - 0.035 + (foot - gate) * t) for t in (0, 0.03, 0.06, *(0.1 + 0.06 * i for i in range(16)))]
     parts = [tube(upper, wire, "polished", 32, slant=(None, -slope)), tube(lower, wire, "polished", 32, slant=(-slope, None))]
-    parts.append(box((5.1, 1.36, 1.45), 0.18, "brushed", 4, at=(0, 0, -6.005)))
-    parts += [lathe(collar(wire + 0.05, -5.26, -5.4, 0.03, 2), "satin", 32, at=(x, 0, 0)) for x in (-r, r)]
-    parts.append(lathe(collar(0.74, -6.71, -7.09, 0.09), "satin"))
-    parts.append(lathe([(0.62, -7.0), (0.62, -7.25)], "satin", 32))
+    parts.append(box((5.1, 1.36, 1.28), 0.18, "brushed", 4, at=(0, 0, -3.1)))
+    parts += [lathe(collar(wire + 0.05, -2.36, -2.5, 0.03, 2), "satin", 32, at=(x, 0, 0)) for x in (-r, r)]
+    parts.append(lathe(collar(0.74, -3.7, -3.98, 0.08), "satin"))
+    parts.append(lathe([(0.56, -3.9), (0.56, -4.1)], "satin", 32))
+    # The left side is a gate: it turns on a pin at the bottom, and a thumb pushes the ridged pad.
+    front = Euler((pi / 2, 0, 0))
+    parts.append(lathe(collar(0.17, 0.44, -0.44, 0.05, 3), "polished", 28, at=(-r, 0, -2.08), turn=front))
+    parts.append(box((0.5, 0.34, 0.98), 0.1, "satin", 3, at=(-r, -0.36, -1.12)))
+    parts += [box((0.42, 0.1, 0.1), 0.04, "polished", 2, at=(-r, -0.54, -1.12 + z)) for z in (-0.24, 0, 0.24)]
     return parts
 
 
-def ring():
-    # Hangs from the swivel, 7.15 below the clasp's origin.
+def eye():
+    # Turns under the clasp and carries the ring. The origin is where the ring rests in it.
     return [
-        lathe(collar(0.80, 0, -0.72, 0.12), "satin"),
-        lathe(collar(0.48, -0.68, -1.02, 0.10, 3), "satin", 40),
-        torus(1.73, 0.235, "polished", 72, 28, z=-2.03),
+        lathe(collar(0.66, 0.93, 0.62, 0.09), "satin", 40),
+        torus(0.45, 0.16, "satin", 40, 16, z=0.29, side_on=True),
     ]
 
 
-def link():
-    w, h, d = 0.96, 1.52, 0.30
+def ring():
+    # Goes through the eye, and rests in it on the inside of its wire.
+    return [torus(1.73, 0.235, "polished", 96, 28, z=-1.495)]
+
+
+def link(w=0.96, h=1.52, d=0.30):
     r, s = (w - d) / 2, (h - d) / 2 - (w - d) / 2
-    path = arc(r, 0, pi, 9, z=s) + arc(r, pi, 2 * pi, 9, z=-s)
-    return [tube(path, d / 2, "polished", 10, closed=True)]
+    path = arc(r, 0, pi, 12, z=s) + arc(r, pi, 2 * pi, 12, z=-s)
+    return [tube(path, d / 2, "polished", 12, closed=True)]
+
+
+def hoop():
+    # The first link of a chain. It is wide enough for the ring to go through.
+    return link(1.02, 1.44, 0.26)
+
+
+def fine():
+    # The X is light, so its chain is half as heavy as the others.
+    return link(0.56, 0.94, 0.16)
+
+
+def finehoop():
+    return link(0.86, 0.94, 0.16)
 
 
 def bead():
@@ -301,7 +323,7 @@ def github():
 
 def x():
     # The eyelet sits on the thick stroke, at the top left.
-    return [plate(X, 3.9, 24, 0.62, 0.08, "satin", (1.18, 0, -2.36), grow=0.075), torus(0.34, 0.13, "satin", 28, 10, z=-0.16)]
+    return [plate(X, 3.9, 24, 0.62, 0.08, "satin", (1.18, 0, -2.36), grow=0.075), torus(0.26, 0.1, "satin", 28, 10, z=-0.16)]
 
 
 def cup():
@@ -318,7 +340,7 @@ def cup():
 
 
 def strap():
-    parts = [torus(0.34, 0.13, "satin", 28, 10, z=-0.14), box((2.75, 0.95, 1.25), 0.14, "brushed", 3, at=(0, 0, -1.0))]
+    parts = [torus(0.34, 0.13, "satin", 28, 10, z=-0.186), box((2.75, 0.95, 1.25), 0.14, "brushed", 3, at=(0, 0, -1.0))]
     # A band folded into a loop: down the front, round the bottom, and up the back.
     half, thick, length, open_ = 1.18, 0.075, 8.6, 0.62
 
@@ -479,7 +501,7 @@ def face():
     faces += [tuple(last[v] for v in t) for t in tessellate_polygon([[Vector((verts[v].x, verts[v].z, 0)) for v in last]])]
 
     save_picture(picture[:, :, :3], inside)
-    return [make(verts, faces, "picture"), torus(0.36, 0.14, "satin", 28, 10, z=-0.16), lathe([(0.17, -0.42), (0.17, -1.0)], "satin", 16)]
+    return [make(verts, faces, "picture"), torus(0.36, 0.14, "satin", 28, 10, z=-0.197), lathe([(0.17, -0.42), (0.17, -1.0)], "satin", 16)]
 
 
 cache = {}
@@ -528,7 +550,7 @@ def shade(mesh, normals, tree, rays=72, reach=3.2):
     return seen
 
 
-PARTS = {"clasp": clasp, "ring": ring, "link": link, "bead": bead, "cord": cord, "crimp": crimp, "github": github, "x": x, "cup": cup, "strap": strap, "face": face}
+PARTS = {"clasp": clasp, "eye": eye, "ring": ring, "hoop": hoop, "link": link, "fine": fine, "finehoop": finehoop, "bead": bead, "cord": cord, "crimp": crimp, "github": github, "x": x, "cup": cup, "strap": strap, "face": face}
 names = list(MATERIALS)
 header, streams, column = [], {k: [] for k in ("position", "shade", "material", "index")}, 0
 for part, build in PARTS.items():
