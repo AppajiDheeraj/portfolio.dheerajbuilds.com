@@ -45,7 +45,6 @@ const jsonLd = {
 <meta property="og:description" content={description} />
 <meta property="og:url" content={url} />
 <meta property="og:site_name" content={profile.siteName} />
-<meta property="og:locale" content="en_US" />
 <meta property="og:image" content={image} />
 <meta property="og:image:type" content="image/jpeg" />
 <meta property="og:image:width" content="1671" />
@@ -56,5 +55,4 @@ const jsonLd = {
 <meta property="profile:username" content={handle} />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:site" content={`@${handle}`} />
-<meta name="twitter:creator" content={`@${handle}`} />
 {isHome && <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}

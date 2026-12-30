@@ -61,7 +61,7 @@ const textButton = "press inline-block text-on-primary underline decoration-popu
       <form id="book-form" class="grid gap-2" data-steps="details">
         <input class="field h-9" name="name" autocomplete="name" placeholder="Your name" aria-label="Name" required data-focus />
         <input class="field h-9" name="email" type="email" autocomplete="email" placeholder="Email for the invite" aria-label="Email" required />
-        <textarea class="field block h-21 resize-none py-2.25 leading-4.5" name="notes" placeholder="What should we talk about? (optional)" aria-label="What should we talk about? (optional)"></textarea>
+        <textarea class="field h-21 resize-none py-2.25 leading-4.5" name="notes" placeholder="What should we talk about? (optional)" aria-label="What should we talk about? (optional)"></textarea>
         <button id="book-submit" class={submit}>Book {profile.booking.minutes}-min call</button>
         <p id="book-error" role="alert" hidden>
           <span></span> <a class={textButton} href={profile.links.call} target="_blank" rel="noopener">Finish on Cal.com</a>

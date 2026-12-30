@@ -81,7 +81,6 @@ const assistants = [
 
   /* Hidden with `visibility`: Safari and Firefox can't fade something out while its `display` changes. */
   #ask-card {
-    position: fixed;
     z-index: 29; /* while it fades out, just under the pill */
     display: block;
     visibility: hidden;
@@ -103,8 +102,8 @@ const assistants = [
       transition-delay: 0s;
     }
 
-    &:not(:popover-open) * {
-      pointer-events: none;
+    &:popover-open .card {
+      pointer-events: auto;
     }
   }
 
@@ -113,7 +112,6 @@ const assistants = [
   .card {
     width: 288px;
     height: 196px;
-    pointer-events: auto;
     clip-path: path(
       "M18 0H270a18 18 0 0 1 18 18v124.89a9.11 9.11 0 0 1-15.56 6.44 22 22 0 0 0-31.11 0 22 22 0 0 0 0 31.11 9.11 9.11 0 0 1-6.44 15.56H18a18 18 0 0 1-18-18V18A18 18 0 0 1 18 0Z"
     );

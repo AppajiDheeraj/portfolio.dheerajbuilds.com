@@ -9,8 +9,6 @@
   max-width: none;
   height: 100dvh;
   max-height: none;
-  padding: 0;
-  border: 0;
   outline: none;
   overflow-y: auto; /* only very short screens need it */
   overscroll-behavior: contain;
@@ -60,11 +58,6 @@
       opacity: 1;
       transition-duration: 320ms;
     }
-  }
-
-  h3 {
-    font-size: 14px;
-    font-weight: 400;
   }
 
   section a {
@@ -164,7 +157,7 @@ html:has(#resume-panel[open]) {
   align-items: center;
   gap: 4px;
   color: var(--color-note);
-  font: 1.125rem / 1 var(--font-hand), cursive;
+  font: 1.125rem / 1 var(--font-hand);
   white-space: nowrap;
   rotate: -2deg;
   user-select: none;
@@ -452,7 +445,6 @@ html:has(#resume-panel[open]) {
 
   &.emblem {
     padding: 1px;
-    object-fit: contain;
   }
 }
 

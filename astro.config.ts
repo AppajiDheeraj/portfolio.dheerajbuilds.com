@@ -23,7 +23,6 @@ export default defineConfig({
       cssVariable: "--font-sans",
       weights: ["400 600"],
       styles: ["normal"],
-      subsets: ["latin"],
       fallbacks: ["Geist Fallback", "sans-serif"], // sized in global.css
       optimizedFallbacks: false,
     },
@@ -32,7 +31,6 @@ export default defineConfig({
       name: "Caveat",
       cssVariable: "--font-hand",
       styles: ["normal"],
-      fallbacks: ["sans-serif"],
       // Only the letters in HandNote.astro and the note in resume-panel.astro are downloaded.
       options: { experimental: { glyphs: [..."Okay Obsessed with details grab the formal PDF"] } },
     },

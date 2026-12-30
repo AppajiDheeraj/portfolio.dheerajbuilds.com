@@ -98,7 +98,6 @@ export function slingshot(panel: HTMLDialogElement) {
   }
 
   function moveButton(keyframes: PropertyIndexedKeyframes, duration: number) {
-    returning?.cancel();
     returning = button.animate(keyframes, { duration, easing: EASE_OUT });
     return returning;
   }
@@ -382,7 +381,7 @@ export function slingshot(panel: HTMLDialogElement) {
     holds.delete(event.pointerId);
     const item = hold.ball;
     item.el.classList.remove("held");
-    const slowDown = Math.min(1, TOP_SPEED / (speedOf(item) || 1));
+    const slowDown = Math.min(1, TOP_SPEED / speedOf(item));
     item.vx *= slowDown;
     item.vy *= slowDown;
     // A tap makes a logo hop.
@@ -395,8 +394,7 @@ export function slingshot(panel: HTMLDialogElement) {
 
   for (const el of tools) {
     el.addEventListener("pointerdown", (event) => {
-      const item = loose.find((tool) => tool.el === el);
-      if (item) grab(item, event);
+      grab(loose.find((tool) => tool.el === el), event);
     });
     el.addEventListener("pointermove", drag);
     el.addEventListener("lostpointercapture", letGo);
