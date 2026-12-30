@@ -117,7 +117,7 @@ const symbol = (tool: string) => `/stack.svg#${tool.toLowerCase().replace(/[^a-z
     {
       Object.values(stack).flat().map((tool) => (
         <span class="tool-ball" title={tool} hidden>
-          <svg width="20" height="20" fill="currentColor"><use href={symbol(tool)} /></svg>
+          <svg width="24" height="24" fill="currentColor"><use href={symbol(tool)} /></svg>
         </span>
       ))
     }
