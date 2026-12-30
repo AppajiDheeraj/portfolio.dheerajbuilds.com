@@ -16,7 +16,7 @@
 
 ## About
 
-My personal portfolio: one screen with no scrolling on desktop. Who I am and how to reach me are on the left, and my work is on the right. Below 860px the two columns stack and the page scrolls.
+My personal portfolio: one screen on desktop, where only the work column scrolls. Who I am and how to reach me are on the left, and my work is on the right. Below 860px the two columns stack and the page scrolls.
 
 ## Features
 
@@ -37,30 +37,32 @@ npm run build
 
 Change your name and links in [`src/profile.ts`](src/profile.ts). Guidance for contributors and coding agents is in [AGENTS.md](AGENTS.md).
 
-The site's address is `site` in [`src/profile.ts`](src/profile.ts). [`public/robots.txt`](public/robots.txt) and `askAiPrompt` name it too.
+The site's address is `site` in [`src/profile.ts`](src/profile.ts). [`public/robots.txt`](public/robots.txt), [`public/llms.txt`](public/llms.txt) and `askAiPrompt` name it too.
 
 ## Project structure
 
 ```
 src/
-├── pages/          # home, 404 and the booking panel
+├── pages/          # home, 404, and the booking and resume panels
 ├── layouts/        # the <head> and theme script shared by every page
 ├── components/
 │   ├── Hero        # portrait, name and the two buttons
 │   ├── Bio         # the text, with LogoStack for the logos
 │   ├── BookCall    # booking button; loads pages/booking.astro after the page
+│   ├── Work        # project covers and links
 │   ├── AskAI       # Ask AI card, with Mascot
-│   ├── Splash      # first-visit intro
-│   └── ...         # Button, HandNote, Seo, ThemeToggle
+│   ├── Splash      # page-load intro
+│   └── ...         # Button, Cup, HandNote, Role, Seo, ThemeToggle
 ├── icons/          # .svg files, imported as components
-├── styles/         # Tailwind setup and every color
+├── styles/         # Tailwind setup, shared colors, and the CSS for the two panels
 ├── cal.ts          # the two Cal.com requests
+├── slingshot.ts    # the resume download's hidden slingshot
 └── profile.ts      # name, links, booking and SEO copy
 ```
 
 ## Roadmap
 
-- [x] **Preloader**: a short intro shown on your first visit.
+- [x] **Preloader**: a short intro shown on every page load.
 - [ ] **Work**: case studies for the right-hand column.
 - [ ] **Interactive red panda mascot**: animations that react to your cursor, clicks and idle time.
 

@@ -92,18 +92,17 @@
   outline: none;
   background: var(--color-popup-field);
   box-shadow: inset 0 0 0 1px var(--color-popup-line);
-  font-size: 16px; /* iOS zooms into anything smaller */
+  font-size: 16px; /* iPhones zoom into anything smaller */
 
   &::placeholder {
     color: var(--color-popup-muted);
   }
 
   &:focus {
-    outline: none;
     box-shadow: inset 0 0 0 1.5px var(--color-on-primary);
   }
 
-  @media (width > 860px) and (pointer: fine) {
+  @media (pointer: fine) {
     font-size: 13px;
   }
 }

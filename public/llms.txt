@@ -2,7 +2,7 @@
 
 > Appaji Dheeraj (@AppajiDheeraj) is an independent product and brand designer who also works on web development and AI engineering, and studies at the National Institute of Technology Karnataka (NITK).
 
-Appaji has shipped work at Praxon Informatics, is an upcoming intern at NatWest Group, and builds with three NITK student clubs: IET, WEC and TEDx. Appaji pays close attention to what happens between a click and its result, and most enjoys getting a rough idea into someone's hands and seeing where they get stuck.
+Appaji has shipped work at Praxon Informatics, is an upcoming intern at NatWest Group, and builds with three NITK student clubs: IET, WEC and TEDx. Appaji most enjoys getting a rough idea into someone's hands and seeing where they get stuck.
 
 ## Profiles
 
@@ -10,7 +10,7 @@ Appaji has shipped work at Praxon Informatics, is an upcoming intern at NatWest 
 - [GitHub](https://github.com/AppajiDheeraj): code and open source work
 - [LinkedIn](https://www.linkedin.com/in/appaji-dheeraj/): experience and education
 - [X](https://x.com/AppajiDheeraj): writing and updates, @AppajiDheeraj
-- [Résumé](https://drive.google.com/file/d/1EQpTFYGKiIPlnh5FwUUs2c46Hbr-_EQk/view?usp=sharing): PDF résumé
+- [Resume](https://drive.google.com/file/d/1EQpTFYGKiIPlnh5FwUUs2c46Hbr-_EQk/view?usp=sharing): PDF resume
 
 ## Contact
 
@@ -21,6 +21,9 @@ Appaji has shipped work at Praxon Informatics, is an upcoming intern at NatWest 
 ## Work
 
 - [Praxon Informatics](https://www.praxoninfo.com/)
+- [Sentinel](https://sentinel-rouge-delta.vercel.app): AI purchasing in Slack, with a spending limit
+- [AgentStack](https://agentstack.dheerajbuilds.com): 200+ tools for AI engineers, in one directory
+- [Meet.AI](https://meetai-pearl.vercel.app): meetings with AI agents you create
 
 ## Upcoming
 

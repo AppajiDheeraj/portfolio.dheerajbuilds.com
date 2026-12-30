@@ -1,0 +1,223 @@
+/* The resume's states and motion. Its layout is in src/pages/resume-panel.astro, which loads this. */
+
+@reference "./global.css";
+@source "../pages/resume-panel.astro";
+
+/* Tailwind's classes, for the resume only. */
+@layer utilities {
+  #resume-panel {
+    @tailwind utilities source(none);
+  }
+}
+
+/* Hidden with `visibility`, once the fade out is done. Safari and Firefox can't fade something out
+   while its `display` changes, or fade a real ::backdrop, so neither is used here. */
+#resume-panel {
+  @apply fixed inset-0 z-40 grid h-dvh max-h-none w-full max-w-none overflow-y-auto overscroll-contain bg-transparent text-sm/[1.5] tracking-[-0.01em] text-body;
+
+  visibility: hidden;
+  outline: none;
+  transition: visibility 0s 220ms;
+
+  &::backdrop {
+    background: none;
+  }
+
+  &::before {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    inset: 0;
+    background: var(--color-page);
+  }
+
+  &::before,
+  > * {
+    opacity: 0;
+    transition: opacity 220ms var(--ease-out);
+  }
+
+  /* While it fades out, clicks already reach the page. */
+  &:not([open]),
+  &:not([open]) * {
+    pointer-events: none;
+  }
+
+  &[open] {
+    visibility: visible;
+    transition: none;
+
+    &::before,
+    > * {
+      opacity: 1;
+      transition-duration: 320ms;
+    }
+  }
+}
+
+/* The page behind stays put. */
+html:has(#resume-panel[open]) {
+  overflow: hidden;
+}
+
+/* The right side settles into place just after the left. The header stays still: moving it
+   would also move the download button while it flies across the screen. */
+.columns > div {
+  translate: 0 12px;
+  transition: translate 0s 220ms;
+
+  [open] & {
+    translate: none;
+    transition: translate 420ms var(--ease-out);
+  }
+
+  [open] & + div {
+    transition-delay: 60ms;
+  }
+}
+
+.pen-note {
+  font-family: var(--font-hand);
+
+  path {
+    stroke-dasharray: 1 2;
+  }
+
+  [open] & {
+    animation: pen-write 500ms var(--ease-out) 260ms backwards;
+
+    path {
+      animation: pen-draw 300ms var(--ease-out) 620ms backwards;
+    }
+
+    path + path {
+      animation-delay: 860ms;
+      animation-duration: 180ms;
+    }
+  }
+}
+
+/* The ring behind the button. It only shows once the button is pulled out, so the slingshot stays a surprise. */
+.socket {
+  transition: background-color 160ms var(--ease-out);
+
+  &:has(.loose) {
+    background: var(--color-surface-hover);
+  }
+
+  a {
+    transition: scale 160ms var(--ease-out);
+
+    &:active {
+      scale: 0.97;
+    }
+  }
+
+  .tray {
+    transition: opacity 120ms;
+  }
+
+  /* Out of the socket: slingshot.ts places it on the screen. */
+  .loose {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    scale: none;
+    cursor: grabbing;
+  }
+
+  /* Only the arrow is left, to aim with. */
+  .aiming .tray {
+    opacity: 0;
+  }
+}
+
+.socket a,
+.tool-ball {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+
+/* slingshot.ts moves these with translate, rotate and transform. That leaves scale and opacity for here. */
+.tool-ball {
+  transition: 160ms var(--ease-out);
+  transition-property: scale, opacity, background-color;
+
+  @starting-style {
+    scale: 0.5;
+  }
+
+  &.held {
+    z-index: 1;
+    background-color: var(--color-surface-hover);
+    scale: 1.12;
+    cursor: grabbing;
+  }
+
+  &.fading {
+    opacity: 0;
+    transition: opacity 400ms ease 900ms;
+  }
+}
+
+.spark {
+  position: absolute;
+  top: -1px;
+  left: -5px;
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-heading);
+  opacity: 0;
+}
+
+.roles {
+  li,
+  li > * {
+    transition: 200ms var(--ease-out);
+    transition-property: opacity, rotate, scale;
+  }
+
+  /* Keeps the link's row-wide hit area above the text while that fades back in. */
+  a {
+    z-index: 1;
+  }
+
+  li:has(a:active):not(:has(.emblem)) {
+    scale: 0.97;
+  }
+
+  /* Undoes that for the hit area, so a click near the edge doesn't slip off. */
+  a:active::after {
+    scale: 1.04;
+  }
+
+  /* The whole row opens the link, so the focus ring goes around the row too. */
+  a:focus-visible {
+    outline: none;
+
+    &::after {
+      outline: 2px solid var(--color-heading);
+      outline-offset: -2px;
+    }
+  }
+
+  /* Pointing at one row quiets the others. Not while the button is flying about. */
+  @media (hover: hover) and (pointer: fine) {
+    .resume:not(:has(.loose)) & {
+      a:hover {
+        text-decoration-color: var(--color-hairline);
+      }
+
+      li:hover img:not(.emblem) {
+        rotate: -8deg;
+        scale: 1.1;
+      }
+    }
+
+    .resume:has(.roles li:hover):not(:has(.loose)) & li:not(:hover) > :not(.emblem) {
+      opacity: 0.4;
+    }
+  }
+}

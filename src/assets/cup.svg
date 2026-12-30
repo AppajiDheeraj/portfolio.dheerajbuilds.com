@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1.7 .6 20.6 26.5" width="20.6" height="26.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Cup, the lid's shadow on it, and the sleeve -->
+  <path fill="#fbeed9" d="M4.2 8.5 6 25.2q6 2.2 12 0l1.8-16.7z" />
+  <path fill="#d9c3a6" d="M4.2 8.5h15.6l-.25 2.1q-7.55-2-15.1 0z" />
+  <path fill="#bd9468" d="M4.7 12.6q7.3-2.1 14.6 0l-.9 8.6q-6.4 1.8-12.8 0z" />
+  <!-- Shade down the right side -->
+  <path fill="#9d7348" d="m16.3 11.9 3 .7-.9 8.6q-1.4.5-2.9.7z" />
+  <path fill="#e3cfb3" d="M15.5 21.9q1.5-.2 2.9-.7l-.4 4q-1.3.5-2.8.75z" />
+  <!-- Coffee bean -->
+  <g transform="rotate(28 11 17)">
+    <ellipse cx="11" cy="17" rx="2.3" ry="3" fill="#5b3724" />
+    <path stroke="#bd9468" stroke-width=".9" d="M11 14.2q-1.3 1.4 0 2.8t0 2.8" />
+  </g>
+  <!-- Ink lines and the two-step lid -->
+  <path stroke="#1a120d" stroke-width=".95" d="M4.7 12.6q7.3-2.1 14.6 0M5.6 21.2q6.4 1.8 12.8 0" />
+  <g stroke="#1a120d" stroke-width="1.35">
+    <path d="M4.2 8.5 6 25.2q6 2.2 12 0l1.8-16.7z" />
+    <path fill="#f8ecda" d="m4.7 5.6.5-3.2q6.8-2 13.6 0l.5 3.2z" />
+    <path fill="#f8ecda" d="M2.5 5.8q9.5-2.6 19 0v3.5q-9.5-2.4-19 0z" />
+  </g>
+  <path fill="#dcc6b2" d="M17.3 5.6q2.1.3 3.6.7v2.2q-1.6-.4-3.6-.6zM16.8 2.6q1 .15 1.5.3l.3 1.6q-.9-.2-1.8-.3z" />
+</svg>

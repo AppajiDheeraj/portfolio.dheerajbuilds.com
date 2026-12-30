@@ -10,7 +10,7 @@ export default defineConfig({
   trailingSlash: "never",
   scopedStyleStrategy: "class",
   compressHTML: true, // keeps the spaces around inline links and icons
-  integrations: [sitemap({ filter: (page) => !page.endsWith("/booking") })],
+  integrations: [sitemap({ filter: (page) => !/\/(booking|resume-panel)$/.test(page) })],
   build: { inlineStylesheets: "always" },
   vite: {
     plugins: [tailwindcss()],
@@ -21,9 +21,8 @@ export default defineConfig({
       provider: google,
       name: "Geist",
       cssVariable: "--font-sans",
-      weights: ["400 500"],
+      weights: ["400 600"],
       styles: ["normal"],
-      subsets: ["latin"],
       fallbacks: ["Geist Fallback", "sans-serif"], // sized in global.css
       optimizedFallbacks: false,
     },
@@ -32,9 +31,8 @@ export default defineConfig({
       name: "Caveat",
       cssVariable: "--font-hand",
       styles: ["normal"],
-      fallbacks: ["sans-serif"],
-      // Only the letters in HandNote.astro are downloaded.
-      options: { experimental: { glyphs: [..."Okay Obsessed with details"] } },
+      // Only the letters in HandNote.astro and the notes in resume-panel.astro are downloaded.
+      options: { experimental: { glyphs: [..."Okay Obsessed with details grab the formal PDF ha, you found it ok, now"] } },
     },
   ],
 });

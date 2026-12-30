@@ -1,0 +1,61 @@
+---
+// What you do, one role at a time. Hovering pauses it.
+import { profile } from "../profile";
+
+const { roles } = profile;
+---
+
+<p id="role" class="text-base/5.5 tracking-[-0.01em]">
+  <span class="sr-only">{roles.join(", ")}</span>
+  <span class="current relative inline-block whitespace-nowrap" data-roles={roles.join("|")} aria-hidden="true">
+    <span>{roles[0]}</span><span class="shine" data-text={roles[0]}></span>
+  </span>
+</p>
+
+<style>
+  /* A soft window that slides across a brighter copy of the text. The copy slides the other way, so
+     it stays put. Only transforms move, which costs far less than repainting the text every frame. */
+  .shine {
+    position: absolute;
+    inset: 0 40% 0 0;
+    overflow: hidden;
+    color: var(--color-heading);
+    mask: linear-gradient(90deg, transparent, black, transparent);
+    transform: translateX(-133.33%);
+
+    &::before {
+      content: attr(data-text);
+      position: absolute;
+      transform: translateX(80%);
+    }
+  }
+</style>
+
+<script>
+  const HOLD = 3000;
+  const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
+
+  const current = document.querySelector<HTMLElement>("#role .current");
+  const [text, shine] = current.children as HTMLCollectionOf<HTMLElement>;
+  const roles = current.dataset.roles.split("|");
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let index = 0;
+
+  async function next() {
+    const introPlaying = "splash" in document.documentElement.dataset;
+    if (document.hidden || introPlaying || reducedMotion.matches || current.matches(":hover")) return;
+
+    const shown = { opacity: 1, transform: "none", filter: "blur(0)" };
+    const above = { opacity: 0, transform: "translateY(-4px)", filter: "blur(2px)" };
+    const below = { ...above, transform: "translateY(4px)" };
+
+    await current.animate([shown, above], { duration: 150, easing: EASE_OUT }).finished;
+    index = (index + 1) % roles.length;
+    text.textContent = shine.dataset.text = roles[index];
+    current.animate([below, shown], { duration: 250, easing: EASE_OUT });
+    shine.animate({ transform: ["translateX(-133.33%)", "translateX(200%)"] }, 1500);
+    shine.animate({ transform: ["translateX(80%)", "translateX(-120%)"] }, { duration: 1500, pseudoElement: "::before" });
+  }
+
+  setInterval(next, HOLD);
+</script>

@@ -1,0 +1,46 @@
+---
+import type { ImageMetadata } from "astro";
+import { Image } from "astro:assets";
+import GitHub from "../icons/github.svg";
+import Window from "../icons/window.svg";
+import { profile } from "../profile";
+
+const files = import.meta.glob<ImageMetadata>("../assets/work/**", { eager: true, import: "default" });
+const external = { target: "_blank", rel: "noopener" };
+const action =
+  "press relative flex h-7 items-center gap-1.5 rounded-lg bg-surface px-2 text-[13px] text-heading hover:bg-surface-hover pointer-coarse:before:absolute pointer-coarse:before:-inset-x-0.75 pointer-coarse:before:-inset-y-2";
+---
+
+<ul class="grid gap-10">
+  {
+    profile.projects.map(({ title, summary, image, icon, href, repo }, i) => (
+      <li>
+        {/* The same link as Visit, so the keyboard and screen readers skip it. */}
+        <a class="press relative block aspect-11/7 overflow-hidden rounded-[10px] after:absolute after:inset-0 after:rounded-[inherit] after:border after:border-divider" href={href} {...external} tabindex="-1" aria-hidden="true">
+          <Image
+            src={files[`../assets/work/${image}`]}
+            alt=""
+            class="size-full object-cover"
+            loading={i === 0 ? "eager" : "lazy"}
+            widths={[640, 1056, 1650]}
+            sizes="(max-width: 860px) min(100vw - 48px, 560px), 50vw"
+          />
+        </a>
+        <div class="mt-3.5 flex items-center gap-3 text-sm tracking-[-0.01em]">
+          <Image class="size-7 rounded-lg border border-divider bg-logo object-contain" src={files[`../assets/work/${icon}`]} width={84} alt="" />
+          <p class="min-w-0 flex-1">
+            <span class="block font-medium text-heading">{title}</span>
+            {summary}
+          </p>
+          <a class={action} href={href} {...external} aria-label={`Visit ${title}`}>
+            <Window width="14" height="14" />
+            Visit
+          </a>
+          <a class={`${action} -ml-1.5`} href={repo} {...external} aria-label={`${title} on GitHub`}>
+            <GitHub width="14" height="14" />
+          </a>
+        </div>
+      </li>
+    ))
+  }
+</ul>

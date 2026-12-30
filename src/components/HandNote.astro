@@ -21,7 +21,7 @@
     left: 100%;
     margin-left: 6px;
     color: var(--color-note);
-    font: 1.125rem / 1 var(--font-hand), cursive;
+    font: 1.125rem / 1 var(--font-hand);
     white-space: nowrap;
     pointer-events: none;
     user-select: none;
@@ -60,7 +60,7 @@
     left: 0;
     color: var(--color-heading);
     rotate: -3deg;
-    animation: write 450ms var(--ease-out) 1000ms backwards;
+    animation: pen-write 450ms var(--ease-out) 1000ms backwards;
   }
 
   .arrow {
@@ -71,7 +71,7 @@
 
   .arrow path {
     stroke-dasharray: 1 2;
-    animation: draw 380ms var(--ease-out) 1350ms backwards;
+    animation: pen-draw 380ms var(--ease-out) 1350ms backwards;
   }
 
   .arrow path + path {
@@ -89,21 +89,6 @@
   @keyframes strike {
     from {
       scale: 0 1;
-    }
-  }
-
-  @keyframes write {
-    from {
-      clip-path: inset(-4px 100% -4px 0);
-    }
-    to {
-      clip-path: inset(-4px -8px -4px 0);
-    }
-  }
-
-  @keyframes draw {
-    from {
-      stroke-dashoffset: 1.2;
     }
   }
 </style>

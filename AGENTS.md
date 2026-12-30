@@ -2,7 +2,7 @@
 
 ## Project
 
-Appaji Dheeraj's personal portfolio at dheerajbuilds.com. It is one screen with no page scroll on desktop: identity and contact on the left (~44%), work on the right. Treat it as a finished product. Every pixel is visible at once, so every pixel gets reviewed.
+Appaji Dheeraj's personal portfolio at portfolio.dheerajbuilds.com. It is one screen with no page scroll on desktop: identity and contact on the left (~40%), work on the right. Treat it as a finished product. Every pixel gets reviewed.
 
 ## Stack
 
@@ -13,6 +13,7 @@ Appaji Dheeraj's personal portfolio at dheerajbuilds.com. It is one screen with 
 - Use Tailwind classes for layout and type. Use a `<style>` block in the component for animations and states that would make a class list hard to read.
 - Icons are `.svg` files in `src/icons`, imported as components.
 - The booking panel is `src/pages/booking.astro`, a page without `<html>` that `BookCall.astro` fetches after the home page loads. Its CSS is in `src/styles/booking.css` because Astro leaves `<style>` blocks out of such pages.
+- The resume is `src/pages/resume-panel.astro`, loaded the same way by `Bio.astro`, and covers the page. Its Tailwind classes are built by `src/styles/resume.css`, so the home page doesn't carry them. Its download button hides a slingshot (`src/slingshot.ts`): a click always downloads.
 - Fonts: Geist and Caveat through Astro's Fonts API in `astro.config.ts`. Size text columns in `em`, not `ch`: `ch` changes when the font arrives. Caveat only ships the letters listed there.
 - Comments explain why, never what.
 - Every page's HTML, CSS and inline scripts must stay under 14,000 bytes gzipped. For the home page: `npm run build && gzip -9c dist/index.html | wc -c`.
@@ -28,7 +29,7 @@ Reference sites, for feel rather than copying:
 
 Rules:
 
-- Desktop (> 860px) must fit in `100dvh` with no scroll. Below that the columns stack and the page scrolls.
+- Desktop (> 860px) must fit in `100dvh` with no page scroll; the work column scrolls inside itself. Below that the columns stack and the page scrolls.
 - Interactive elements: `scale(0.97)` on `:active`, hover styles only inside `@media (hover: hover) and (pointer: fine)`, honor `prefers-reduced-motion`.
 - Every color needs a light and a dark value, through `light-dark()`. Never hard-code a color for a single theme in a component.
 - Verify every visual change at 1440×900 and 390×844, in light and dark, and with the keyboard (visible focus ring on every link and button).
@@ -48,7 +49,7 @@ Invoke these by name (`/skill` in Claude Code, `$skill` in Codex) at the matchin
 
 ## MCP servers
 
-Project servers are in `.mcp.json` (Claude Code) and `.codex/config.toml` (Codex). Keep the two in sync.
+Project servers are in `.mcp.json`.
 
 - `chrome-devtools`: drive a real Chrome to screenshot, inspect, and check console and performance.
 

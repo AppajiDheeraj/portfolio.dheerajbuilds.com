@@ -1,0 +1,32 @@
+---
+// The takeaway cup from your portrait, beside your name. It steams once when the page is ready.
+// It shares the capitals' centre line and is a hair taller, so it looks their size.
+import cup from "../assets/cup.svg";
+---
+
+<span id="cup" class="relative shrink-0" aria-hidden="true">
+  <img class="rotate-6" src={cup.src} alt="" width="16" height="20" />
+  <svg class="steam absolute -top-1.5 left-1.5 stroke-body opacity-0" width="7" height="5" viewBox="0 0 8 6" fill="none" stroke-width="1.4" stroke-linecap="round">
+    <path d="M2 5C1 4 3 3 2 1.5M6 5C5 4 7 3 6 1.5" />
+  </svg>
+</span>
+
+<style>
+  :global(:root:not([data-splash])) .steam {
+    animation: steam 1100ms 200ms;
+  }
+
+  @keyframes steam {
+    from {
+      opacity: 0;
+      transform: translateY(2px);
+    }
+    35% {
+      opacity: 0.8;
+    }
+    to {
+      opacity: 0;
+      transform: translateY(-3px);
+    }
+  }
+</style>
