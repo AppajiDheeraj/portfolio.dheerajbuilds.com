@@ -14,6 +14,7 @@ const BOUNCE = 0.5;
 const CRASH = 260; // the button knocks logos loose above this speed
 const HARD = 700; // sparks fly above this speed
 const TOP_SPEED = 2800; // for anything thrown by hand
+const TOP_SPIN = 26; // radians per second; any faster and it flickers instead of turning
 
 const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)"; // --ease-out
 
@@ -74,6 +75,7 @@ export function slingshot(panel: HTMLDialogElement) {
   let aiming = false; // the arrow points where the button goes, until it hits something
   let returning: Animation; // the button on its way back to the socket
   let spilled = 0;
+  let landed = false; // touched the floor, or the pile, in this frame
   let flight = 0;
   let calm = 0;
   let still = 0;
@@ -119,6 +121,7 @@ export function slingshot(panel: HTMLDialogElement) {
 
   // After a shot: fades out where it lies, then grows back in its socket.
   function comeBack() {
+    ball.vy = 0; // no last bounce
     moveButton({ scale: [1, 0.6], opacity: [1, 0] }, 140).onfinish = () => {
       reload();
       dragged = false;
@@ -189,7 +192,7 @@ export function slingshot(panel: HTMLDialogElement) {
     // Only the columns. Moving the header would move the button with it.
     content.animate(
       { translate: ["0 0", `${-nx * jolt}px ${-ny * jolt}px`, `${nx * jolt * 0.3}px ${ny * jolt * 0.3}px`, "0 0"] },
-      { duration: 240, easing: "ease-out" },
+      { duration: 240, easing: EASE_OUT },
     );
   }
 
@@ -207,7 +210,10 @@ export function slingshot(panel: HTMLDialogElement) {
     item.x += nx * depth;
     item.y += ny * depth;
     if (speed <= 0) return;
-    if (item === ball) aiming = false;
+    if (item === ball) {
+      aiming = false;
+      landed ||= ny < 0;
+    }
     const bounce = speed < 60 ? 0 : BOUNCE;
     item.vx += nx * speed * (1 + bounce);
     item.vy += ny * speed * (1 + bounce);
@@ -222,7 +228,10 @@ export function slingshot(panel: HTMLDialogElement) {
     const distance = Math.hypot(dx, dy) || 0.01;
     const overlap = a.r + b.r - distance;
     if (overlap <= 0) return;
-    if (a === ball) aiming = false;
+    if (a === ball) {
+      aiming = false;
+      landed ||= b.y > a.y + a.r;
+    }
     // Something in a hand doesn't give way.
     const giveA = isHeld(a) ? 0 : 1 / a.mass;
     const giveB = isHeld(b) ? 0 : 1 / b.mass;
@@ -263,7 +272,7 @@ export function slingshot(panel: HTMLDialogElement) {
       item.vy += GRAVITY * dt;
       item.x += item.vx * dt;
       item.y += item.vy * dt;
-      if (item !== ball || !aiming) item.angle += (item.vx / item.r) * dt;
+      if (item !== ball || !aiming) item.angle += clamp(item.vx / item.r, -TOP_SPIN, TOP_SPIN) * dt;
       const { r } = item;
       if (item.x < r) hitEdge(item, r - item.x, 1, 0);
       if (item.x > innerWidth - r) hitEdge(item, item.x - innerWidth + r, -1, 0);
@@ -290,6 +299,7 @@ export function slingshot(panel: HTMLDialogElement) {
     const dt = Math.min(0.033, (now - last) / 1000) || 0.001;
     last = now;
     freeze -= dt;
+    landed = false;
     if (freeze <= 0) {
       // Smoothed, so letting go throws at the speed of the hand, and resting first just drops it.
       for (const { ball: item, x, y } of holds.values()) {
@@ -303,8 +313,7 @@ export function slingshot(panel: HTMLDialogElement) {
     if (state === "flying" && !isHeld(ball)) {
       flight += dt;
       calm = speedOf(ball) < 70 ? calm + dt : 0;
-      const landed = ball.y > innerHeight - ball.r - 2;
-      const done = calm > 0.2 || (landed && flight > 1.4) || flight > 2.2;
+      const done = calm > 0.2 || (landed && flight > 1.4);
       if (done && returning?.playState !== "running") comeBack();
     }
 

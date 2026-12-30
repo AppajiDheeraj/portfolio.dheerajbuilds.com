@@ -1,6 +1,10 @@
 /* The resume, laid straight onto the blurred page. Loaded with src/pages/resume-panel.astro. */
 
 #resume-panel {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  display: grid;
   width: 100%;
   max-width: none;
   height: 100dvh;
@@ -16,36 +20,45 @@
   line-height: 1.5;
   letter-spacing: -0.01em;
 
-  /* Stays on screen until the fade out is done. */
-  &,
-  &::backdrop {
-    transition: 220ms var(--ease-out) allow-discrete;
-    transition-property: opacity, display, overlay;
-    opacity: 0;
-  }
+  /* Hidden only once the fade out is done. Safari and Firefox can't fade something out while
+     its `display` changes, or fade a real ::backdrop, so neither is used here. */
+  visibility: hidden;
+  transition: visibility 0s 220ms;
 
   &::backdrop {
+    background: none;
+  }
+
+  &::before {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    inset: 0;
     /* Nearly solid, or the project covers show through as patches behind the text. */
     background: color-mix(in srgb, var(--color-page) 98%, transparent);
     backdrop-filter: blur(20px);
   }
 
-  &[open] {
-    display: grid;
+  &::before,
+  > * {
+    opacity: 0;
+    transition: opacity 220ms var(--ease-out);
   }
 
   /* While it fades out, clicks already reach the page. */
+  &:not([open]),
   &:not([open]) * {
     pointer-events: none;
   }
 
-  &[open],
-  &[open]::backdrop {
-    opacity: 1;
-    transition-duration: 320ms;
+  &[open] {
+    visibility: visible;
+    transition: none;
 
-    @starting-style {
-      opacity: 0;
+    &::before,
+    > * {
+      opacity: 1;
+      transition-duration: 320ms;
     }
   }
 
@@ -123,16 +136,16 @@ html:has(#resume-panel[open]) {
 
     /* The right side settles into place just after the left. The header stays still: moving it
        would also move the download button while it flies across the screen. */
-    transition: translate 420ms var(--ease-out);
+    translate: 0 12px;
+    transition: translate 0s 220ms;
 
     [open] & {
-      @starting-style {
-        translate: 0 12px;
-      }
+      translate: none;
+      transition: translate 420ms var(--ease-out);
     }
   }
 
-  > div + div {
+  [open] & > div + div {
     transition-delay: 60ms;
   }
 
@@ -155,7 +168,10 @@ html:has(#resume-panel[open]) {
   white-space: nowrap;
   rotate: -2deg;
   user-select: none;
-  animation: pen-write 500ms var(--ease-out) 260ms backwards;
+
+  [open] & {
+    animation: pen-write 500ms var(--ease-out) 260ms backwards;
+  }
 
   svg {
     width: 28px;
@@ -164,10 +180,13 @@ html:has(#resume-panel[open]) {
 
   path {
     stroke-dasharray: 1 2;
+  }
+
+  [open] & path {
     animation: pen-draw 300ms var(--ease-out) 620ms backwards;
   }
 
-  path + path {
+  [open] & path + path {
     animation-delay: 860ms;
     animation-duration: 180ms;
   }
@@ -406,7 +425,7 @@ html:has(#resume-panel[open]) {
       opacity: 0.4;
     }
 
-    .resume:not(:has(.loose)) & li:hover .role-logo {
+    .resume:not(:has(.loose)) & li:hover .role-logo:not(.emblem) {
       rotate: -8deg;
       scale: 1.1;
     }
@@ -431,11 +450,9 @@ html:has(#resume-panel[open]) {
     object-fit: contain;
   }
 
-  &.cap {
-    display: grid;
-    place-items: center;
-    background: var(--color-surface);
-    color: var(--color-heading);
+  &.emblem {
+    padding: 1px;
+    object-fit: contain;
   }
 }
 

@@ -5,7 +5,6 @@ import type { ImageMetadata } from "astro";
 import { Image } from "astro:assets";
 import Close from "../icons/close.svg";
 import Download from "../icons/download.svg";
-import GraduationCap from "../icons/graduation-cap.svg";
 import { profile } from "../profile";
 import styles from "../styles/resume.css?inline";
 
@@ -31,7 +30,8 @@ const columns = [
     ],
   },
   {
-    Education: [{ ...school, role: "B.Tech, Computer Science", dates: "2024 – 2028" }],
+    // NITK's rules for its emblem: credit them as the owner, and don't alter or animate it.
+    Education: [{ ...school, emblem: true, alt: "Emblem of NITK Surathkal, owned by NITK Surathkal", role: "B.Tech, Computer Science", dates: "2024 – 2028" }],
   },
 ];
 
@@ -77,13 +77,9 @@ const symbol = (tool: string) => `/stack.svg#${tool.toLowerCase().replace(/[^a-z
               <section>
                 <h3>{title}</h3>
                 <ul class="roles">
-                  {entries.map(({ name, href, logo, inset, role, result, dates }: Record<string, any>) => (
+                  {entries.map(({ name, href, logo, inset, emblem, alt = "", role, result, dates }: Record<string, any>) => (
                     <li>
-                      {logo ? (
-                        <Image class:list={["role-logo", { inset }]} src={logos[`../assets/${logo}`]} width={56} height={56} fit="inside" alt="" />
-                      ) : (
-                        <span class="role-logo cap"><GraduationCap width="16" height="16" /></span>
-                      )}
+                      <Image class:list={["role-logo", { inset, emblem }]} src={logos[`../assets/${logo}`]} width={84} height={84} fit="inside" alt={alt} />
                       <a href={href} target="_blank" rel="noopener">{name}</a>
                       <span class="dates">{dates}</span>
                       <p>{role}{result && <span class="result">. {result}</span>}</p>
@@ -137,6 +133,7 @@ const symbol = (tool: string) => `/stack.svg#${tool.toLowerCase().replace(/[^a-z
   document.getElementById("resume-link").addEventListener("click", (event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey) return;
     event.preventDefault();
+    panel.scrollTop = 0;
     panel.showModal();
     panel.focus(); // not the download button, which would light up its focus ring
   });

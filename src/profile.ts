@@ -28,7 +28,7 @@ export const profile = {
   seoDescription:
     "Appaji Dheeraj is an independent product & brand designer working across web design, web development and AI engineering. " +
     "Shipped work at Praxon Informatics; upcoming intern at NatWest Group.",
-  school: { name: "National Institute of Technology Karnataka", alternateName: "NITK", href: "https://www.nitk.ac.in/" },
+  school: { name: "National Institute of Technology Karnataka", alternateName: "NITK", href: "https://www.nitk.ac.in/", logo: "nitk.png" },
   // The question "Ask AI" sends to each assistant.
   askAiPrompt:
     "Tell me about Appaji Dheeraj (@AppajiDheeraj), an independent product and brand designer at NITK who also works on web development and AI engineering. " +
