@@ -53,7 +53,8 @@ const WIRE = 0.235; // half the ring's thickness
 const RING = { r: 1.73, y: WIRE - 1.73 }; // its size, and its middle below the eye
 export const ring = new Body(1.6, [4, 4, 0.8], [0, RING.y, 0], around(8, RING.r, RING.y, 0.3));
 
-export function hang() {
+// `pose` is what rest.ts worked out. Without it, the keychain has to come to rest here, which takes a while.
+export function hang(pose?: number[]) {
   clasp.at = [...clasp.centre];
   const world = new World(clasp, [0, 2.1, 0]); // the top of its loop
   ring.at = add(EYE, ring.centre);
@@ -71,6 +72,7 @@ export function hang() {
     world.hang(ring, { r, y: RING.y, angle: (angle * Math.PI) / 180 }, body, links, link, slack, kind === "fine" ? 0.02 : 0.05);
   }
   world.ready();
-  world.settle();
+  if (pose) world.take(pose);
+  else world.settle();
   return world;
 }

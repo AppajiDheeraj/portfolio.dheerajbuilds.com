@@ -3,7 +3,7 @@
 import { cross } from "./physics";
 
 type Part = { name: string; vertices: number; triangles: number; scale: number };
-export type Shape = { position: Float32Array; normal: Float32Array; surface: Float32Array; index: Uint16Array };
+export type Shape = { position: Float32Array; normal: Float32Array; surface: Float32Array; index: Uint16Array; low: number[]; high: number[] }; // low, high: the corners of the box it fits in
 
 const length3 = (a: Float32Array, b: Float32Array) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
@@ -37,9 +37,14 @@ export async function loadParts(url: string) {
   for (const { name, vertices, triangles, scale } of parts) {
     const xyz = [positions(vertices), positions(vertices), positions(vertices)];
     const [shade, material] = [shades(vertices), materials(vertices)];
-    const shape = { position: new Float32Array(vertices * 3), normal: new Float32Array(vertices * 3), surface: new Float32Array(vertices * 2), index: new Uint16Array(indices(triangles * 3)) };
+    const shape = { position: new Float32Array(vertices * 3), normal: new Float32Array(vertices * 3), surface: new Float32Array(vertices * 2), index: new Uint16Array(indices(triangles * 3)), low: [0, 0, 0], high: [0, 0, 0] };
     for (let i = 0; i < vertices; i++) {
-      for (const k of [0, 1, 2]) shape.position[i * 3 + k] = (xyz[k][i] / 16383) * scale;
+      for (const k of [0, 1, 2]) {
+        const place = (xyz[k][i] / 16383) * scale;
+        shape.position[i * 3 + k] = place;
+        shape.low[k] = Math.min(shape.low[k], place);
+        shape.high[k] = Math.max(shape.high[k], place);
+      }
       shape.surface.set([shade[i] / 63, material[i]], i * 2);
     }
     // Which way each point faces: the average of its triangles. Bigger ones and wider corners

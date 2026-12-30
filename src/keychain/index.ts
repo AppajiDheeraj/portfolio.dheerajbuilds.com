@@ -12,29 +12,38 @@ const canvas = stage.querySelector("canvas")!;
 const area = canvas.parentElement!;
 const slot = stage.querySelector<HTMLElement>("[data-slot]")!; // the space the clasp fills, between the 4s
 const links = new Map([...document.querySelectorAll<HTMLElement>("[data-charm]")].map((link) => [link.dataset.charm!, link]));
-const page = document.querySelector("main")!; // its data-keychain tells the styles what to show
+const page = document.querySelector("main")!; // its data-keychain is "loading", then "ready". Without one, the page is a plain 404 with text links
 const SNAP = 0.12; // how much the clasp shakes when its gate falls shut
 const FRONT = 3.5; // how close a held charm comes, to pass in front of the others
 type Spot = { clientX: number; clientY: number };
 const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let calm = lessMotion.matches; // kept, as Chrome skips the change event if this is read every frame
 
-// Without the 3D the page is a plain 404 with text links.
-const fail = () => (page.dataset.keychain = "off");
+// Without the 3D, everything here stops for good.
+const over = new AbortController();
+const { signal } = over;
+const fail = () => {
+  over.abort();
+  delete page.dataset.keychain;
+};
 
 async function start() {
   const [shapes, picture] = await Promise.all([
     loadParts("/404/keychain.bin"),
     fetch("/404/face.webp").then((file) => file.blob()).then(createImageBitmap),
   ]);
-  const world = hang();
+  const world = hang(JSON.parse(stage.dataset.rest));
   if (!calm) for (const body of world.bodies) body.speed = [9, 0, 0]; // a gentle swing says it's real
   const scene = new Scene(canvas, world, shapes, picture);
+  canvas.addEventListener("webglcontextlost", fail, { signal });
+  await scene.ready();
+  if (signal.aborted || !page.dataset.keychain) return; // too late: the page gave up waiting, and must not jump
   const gate = new Gate();
   let width = 0, height = 0, left = 0, frame = 0, last = 0;
 
   // The clasp's loop is as tall as the 4s, so everything is measured against the slot.
   const layout = () => {
+    if (signal.aborted) return;
     const box = area.getBoundingClientRect();
     const gap = slot.getBoundingClientRect();
     [width, height] = [box.width, box.height];
@@ -50,7 +59,7 @@ async function start() {
   const dark = () => getComputedStyle(stage).colorScheme === "dark" || (getComputedStyle(stage).colorScheme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
 
   const draw = (now: number) => {
-    const seconds = Math.min(0.033, (now - last) / 1000);
+    const seconds = Math.min(0.1, (now - last) / 1000); // a slow phone still gets the right speed
     last = now;
     if (!calm) {
       clasp.turning[2] += gate.run(seconds) * SNAP; // you feel it close
@@ -164,7 +173,7 @@ async function start() {
     if (onGate(found)) gate.press();
     else hold();
     wake();
-  });
+  }, { signal });
   stage.addEventListener("pointermove", (event) => {
     if (!hand) {
       if (event.pointerType === "touch") return;
@@ -186,7 +195,7 @@ async function start() {
     hand.path.push({ time: event.timeStamp, at: world.held.to });
     if (hand.path.length > 20) hand.path.shift();
     wake();
-  });
+  }, { signal });
   const release = (event: PointerEvent) => {
     if (event.pointerId !== hand?.id) return;
     const { moved, since, body, path } = hand;
@@ -204,18 +213,20 @@ async function start() {
     }
     if (event.type === "pointerup" && !moved && event.timeStamp - since < 400) linkOf(body)?.click();
   };
-  stage.addEventListener("pointerup", release);
-  stage.addEventListener("pointercancel", release);
-  stage.addEventListener("lostpointercapture", release);
+  stage.addEventListener("pointerup", release, { signal });
+  stage.addEventListener("pointercancel", release, { signal });
+  stage.addEventListener("lostpointercapture", release, { signal });
   stage.addEventListener("pointerleave", () => {
     mouse = undefined;
     hover();
-  });
+  }, { signal });
   // A second finger must not zoom the page while a charm is held. Otherwise it may.
   for (const type of ["touchstart", "touchmove"] as const)
     page.addEventListener(type, (event) => {
-      if (hand && event.touches.length > 1 && event.cancelable) event.preventDefault();
-    }, { passive: false });
+      if (!hand || event.touches.length < 2) return;
+      hand.moved = true; // two fingers are never a click
+      if (!calm && event.cancelable) event.preventDefault();
+    }, { passive: false, signal });
 
   lessMotion.addEventListener("change", () => {
     calm = lessMotion.matches;
@@ -224,17 +235,33 @@ async function start() {
     gate.shut();
     world.settle();
     wake();
-  });
-  new ResizeObserver(layout).observe(area);
-  new MutationObserver(layout).observe(document.documentElement, { attributeFilter: ["data-theme"] });
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", layout);
+  }, { signal });
+  const resized = new ResizeObserver(layout);
+  resized.observe(area);
+  const themed = new MutationObserver(layout);
+  themed.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", layout, { signal });
+  // Another screen, or zooming, can need more or fewer pixels for the same size.
+  const sharpen = () => {
+    layout();
+    matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener("change", sharpen, { once: true, signal });
+  };
   document.fonts.ready.then(layout);
-  document.addEventListener("visibilitychange", wake);
+  document.addEventListener("visibilitychange", () => {
+    last = performance.now(); // nothing moved while the page was hidden
+    wake();
+  }, { signal });
+  signal.addEventListener("abort", () => {
+    cancelAnimationFrame(frame);
+    resized.disconnect();
+    themed.disconnect();
+    for (const name of ["data-over", "data-press", "data-holding"]) stage.removeAttribute(name);
+  });
 
-  layout();
-  draw(performance.now()); // so there is something to fade in
+  sharpen();
+  cancelAnimationFrame(frame); // drawn right here instead, so there is something to fade in
+  draw(performance.now());
   page.dataset.keychain = "ready";
-  canvas.addEventListener("webglcontextlost", fail);
 }
 
 start().catch(fail);

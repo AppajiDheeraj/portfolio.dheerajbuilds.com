@@ -1,6 +1,7 @@
 ---
 import Button from "../components/Button.astro";
 import ArrowLeft from "../icons/arrow-left.svg";
+import { rest } from "../keychain/rest";
 import Layout from "../layouts/Layout.astro";
 import { profile } from "../profile";
 
@@ -21,6 +22,14 @@ const charms = [
   </Fragment>
 
   <main class="relative flex min-h-svh flex-col items-center overflow-clip px-5 pt-[calc(20px+env(safe-area-inset-top))] pb-6 desktop:h-dvh desktop:px-7.5 desktop:pt-7.5 desktop:pb-9">
+    {/* Keeps the space for the keychain while it loads. If it can't, or takes too long, this stays a plain 404. */}
+    <script is:inline>
+      const main = document.currentScript.parentElement;
+      const giveUp = () => main.dataset.keychain === "loading" && delete main.dataset.keychain;
+      main.dataset.keychain = "loading";
+      setTimeout(giveUp, 8000);
+      addEventListener("error", (event) => event.target.tagName === "SCRIPT" && giveUp(), true);
+    </script>
     <header class="relative z-1 flex w-full items-center justify-between gap-4">
       <a
         class="press inline-flex items-center gap-2.5 rounded-lg text-sm/none font-medium tracking-[-0.01em] text-heading"
@@ -37,7 +46,7 @@ const charms = [
     </header>
 
     <div class="my-auto w-full">
-      <div class="stage" data-stage>
+      <div class="stage" data-stage data-rest={JSON.stringify(rest)}>
         <p class="number" aria-hidden="true">
           <span>4</span><span class="slot" data-slot><span class="zero">0</span></span><span>4</span>
         </p>
@@ -76,10 +85,15 @@ const charms = [
   }
 
   .stage {
-    height: calc(var(--u) * 25.1);
+    margin-bottom: 32px;
     padding-top: calc(var(--u) * 0.9);
-    touch-action: pinch-zoom; /* dragging a charm must not scroll the page */
     user-select: none;
+  }
+
+  [data-keychain] .stage {
+    height: calc(var(--u) * 25.1);
+    margin-bottom: 0;
+    touch-action: pinch-zoom; /* dragging a charm must not scroll the page */
   }
 
   .number {
@@ -96,12 +110,15 @@ const charms = [
 
   .slot {
     position: relative;
-    left: calc(var(--u) * -0.11); /* the 4s have more space on their right */
     flex: none;
-    width: calc(var(--u) * 5.95);
     display: grid;
     justify-content: center;
     height: calc(var(--u) * 7.8);
+  }
+
+  [data-keychain] .slot {
+    left: calc(var(--u) * -0.11); /* the 4s have more space on their right */
+    width: calc(var(--u) * 5.95);
   }
 
   /* A plain 0 until the clasp takes its place. */
@@ -112,19 +129,6 @@ const charms = [
 
   [data-keychain="ready"] .zero {
     opacity: 0;
-  }
-
-  /* Without the 3D: a plain 404. */
-  [data-keychain="off"] {
-    .stage {
-      height: auto;
-      margin-bottom: 32px;
-    }
-
-    .slot {
-      left: 0;
-      width: auto;
-    }
   }
 
   /* As wide as the charms can be pulled. */
@@ -177,7 +181,11 @@ const charms = [
   }
 
   /* The charms are the links, and finding that out is the fun. The names only show on keyboard focus. */
-  main:not([data-keychain="off"]) {
+  [data-keychain="loading"] .links {
+    visibility: hidden; /* they have no place yet */
+  }
+
+  [data-keychain] {
     .links {
       display: contents;
     }

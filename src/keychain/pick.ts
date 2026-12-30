@@ -3,9 +3,18 @@ import { type Body, sub, unturn, type Vec } from "./physics";
 import type { Shape } from "./parts";
 
 // How far along the line the shape is, or Infinity if the line misses it.
-export function hit(body: Body, { position: p, index }: Shape, from: Vec, along: Vec) {
+export function hit(body: Body, { position: p, index, low, high }: Shape, from: Vec, along: Vec) {
   const [ox, oy, oz] = unturn(body.spin, sub(from, body.point([0, 0, 0])));
   const [dx, dy, dz] = unturn(body.spin, along);
+  // Most lines miss the whole box around the shape, which is far quicker to find out.
+  let enter = 0, leave = Infinity;
+  for (const [k, o, d] of [[0, ox, dx], [1, oy, dy], [2, oz, dz]]) {
+    const [a, b] = [(low[k] - o) / d, (high[k] - o) / d];
+    enter = Math.max(enter, Math.min(a, b));
+    leave = Math.min(leave, Math.max(a, b));
+  }
+  if (enter > leave) return Infinity;
+
   let nearest = Infinity;
   // Möller–Trumbore, written out as it runs for thousands of triangles.
   for (let i = 0; i < index.length; i += 3) {

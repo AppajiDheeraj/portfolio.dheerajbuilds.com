@@ -381,6 +381,25 @@ export class World {
     this.still = this.held || (this.loose < 10 && (quick || lying || this.free)) ? 0 : this.still + seconds;
   }
 
+  // Where everything is, as one list of numbers: every body's place and spin, then every chain's angle on the ring.
+  pose() {
+    return [...this.bodies.flatMap(({ at, spin }) => [...at, ...spin]), ...this.ropes.map(({ slide }) => slide.angle)].map((n) => +n.toFixed(4));
+  }
+
+  // Puts everything there, at rest.
+  take(pose: number[]) {
+    this.bodies.forEach((body, i) => {
+      const [x, y, z, ...spin] = pose.slice(i * 7, i * 7 + 7);
+      body.at = [x, y, z];
+      body.spin = spin as Quat;
+    });
+    this.ropes.forEach((rope, i) => {
+      rope.slide.angle = pose[this.bodies.length * 7 + i];
+      [rope.fromAt[0], rope.fromAt[1]] = onRing(rope.slide);
+      rope.bed = rope.to.at;
+    });
+  }
+
   // Straight to where everything comes to rest.
   settle() {
     this.held = undefined;

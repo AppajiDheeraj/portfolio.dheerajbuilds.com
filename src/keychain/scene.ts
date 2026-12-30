@@ -170,14 +170,36 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
 }`;
 
+// OGL waits for its shaders, which freezes the page for about a third of a second on a first visit.
+// This one only starts them, and lets OGL look once they are done.
+class PatientProgram extends Program {
+  setShaders({ vertex, fragment }: { vertex: string; fragment: string }) {
+    const { gl } = this;
+    gl.shaderSource(this.vertexShader, vertex);
+    gl.shaderSource(this.fragmentShader, fragment);
+    gl.compileShader(this.vertexShader);
+    gl.compileShader(this.fragmentShader);
+    gl.linkProgram(this.program);
+  }
+
+  async ready() {
+    const { gl } = this;
+    const status = gl.getExtension("KHR_parallel_shader_compile")?.COMPLETION_STATUS_KHR;
+    // A timer, as animation frames don't come in a background tab.
+    while (status && !gl.getProgramParameter(this.program, status)) await new Promise((done) => setTimeout(done, 10));
+    super.setShaders({ vertex: "", fragment: "" }); // nothing new to compile: it only reads what's there
+    if (!this.attributeLocations) throw new Error("The shaders don't work here");
+  }
+}
+
 export class Scene {
   private renderer: Renderer;
   private camera: Camera;
   private root = new Transform();
   private places: (() => void)[] = []; // put every part where the physics says
   private geometry: Record<string, Geometry> = {};
-  private program: Program;
-  private shadow: Program;
+  private program: PatientProgram;
+  private shadow: PatientProgram;
   private wall: Mesh;
   private outline: { body: Body; at: Vec; r: number; owner: number }[] = [];
   private bend: Vec = [0, 0, 0];
@@ -188,6 +210,7 @@ export class Scene {
   constructor(canvas: HTMLCanvasElement, world: World, shapes: Record<string, Shape>, picture: ImageBitmap) {
     this.world = world;
     this.renderer = new Renderer({ canvas, alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: "low-power" });
+    if (!this.renderer.isWebgl2) throw new Error("The shaders need WebGL 2");
     const { gl } = this.renderer;
     gl.clearColor(0, 0, 0, 0);
     this.camera = new Camera(gl, { near: 40, far: 110 });
@@ -203,7 +226,7 @@ export class Scene {
         .replaceAll("FACE_Y", FACE.y.toFixed(3))
         .replaceAll("FACE_SIZE", FACE.size.toFixed(3));
     const balls = { value: this.outline.map(() => [0, 0, 0, 1]) };
-    this.program = new Program(gl, {
+    this.program = new PatientProgram(gl, {
       vertex,
       fragment: define(fragment),
       cullFace: false as any,
@@ -216,7 +239,7 @@ export class Scene {
         picture: { value: new Texture(gl, { image: picture as any, flipY: false, premultiplyAlpha: false, anisotropy: 4 }) },
       },
     });
-    this.shadow = new Program(gl, { vertex: shadowVertex, fragment: define(shadowFragment), transparent: true, depthTest: false, depthWrite: false, uniforms: { balls, strength: { value: 1 } } });
+    this.shadow = new PatientProgram(gl, { vertex: shadowVertex, fragment: define(shadowFragment), transparent: true, depthTest: false, depthWrite: false, uniforms: { balls, strength: { value: 1 } } });
 
     this.wall = new Mesh(gl, {
       geometry: new Geometry(gl, { position: { size: 3, data: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0]) } }),
@@ -280,7 +303,11 @@ export class Scene {
           });
       }
     });
+  }
 
+  // Wait for this before drawing.
+  ready() {
+    return Promise.all([this.program.ready(), this.shadow.ready()]);
   }
 
   private add(name: string, self: number, place: (mesh: Mesh) => void) {
@@ -307,8 +334,7 @@ export class Scene {
   resize(width: number, height: number, x: number, y: number, unit: number, dark: boolean) {
     this.unit = unit;
     // Sharp enough for steel edges, without filling memory on big screens.
-    const density = Math.min(devicePixelRatio, 2, Math.sqrt(4.4e6 / (width * height)));
-    this.renderer.dpr = Math.max(1, density);
+    this.renderer.dpr = Math.min(devicePixelRatio, 2, Math.sqrt(4.4e6 / (width * height)));
     this.renderer.setSize(width, height);
     const fov = (2 * Math.atan(height / unit / 2 / DISTANCE) * 180) / Math.PI;
     this.camera.perspective({ fov, aspect: width / height });
