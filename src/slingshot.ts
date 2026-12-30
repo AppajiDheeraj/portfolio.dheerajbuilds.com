@@ -1,9 +1,11 @@
 // The round download button in the resume. A click downloads the PDF. Pulled back and let go,
 // it flies off, and every crash knocks a few tool logos loose. They pile up at the bottom,
-// where they can be grabbed, thrown, tapped, or swept aside with the mouse.
+// where they can be grabbed, thrown, tapped, swept aside with the mouse, or shaken about (shake.ts).
 //
 // The stretchy band is adapted from Slingshot by Bencho (https://bencho.dev/blocks/slingshot),
 // MIT License, Copyright (c) 2026 Lorenzo Cabra.
+
+import { shake } from "./shake";
 
 // Distances are in px, speeds in px per second.
 const REACH = 110; // how far the band stretches
@@ -62,6 +64,7 @@ export function slingshot(panel: HTMLDialogElement) {
   let aiming = false; // the arrow points where the button goes, until it hits something
   let landed = false; // touched the floor, or the pile, in this frame
   let returning: Animation; // the button on its way back to the socket
+  let shaken = -Infinity; // when the logos were last shaken
   let [spilled, flight, calm, still, freeze, frame, last] = [0, 0, 0, 0, 0, 0, 0];
 
   function draw({ el, x, y, r, angle, squash, side }: Ball) {
@@ -148,6 +151,7 @@ export function slingshot(panel: HTMLDialogElement) {
       tool.vy = Math.sin(angle) * kick;
       loose.push(tool);
     }
+    if (loose.length) shaking.start();
     if (speed < HARD) return;
 
     // Weight: everything stops for a moment, logos nearby are thrown up, and the text takes a knock.
@@ -182,7 +186,8 @@ export function slingshot(panel: HTMLDialogElement) {
     item.vx += nx * speed * (1 + bounce);
     item.vy += ny * speed * (1 + bounce);
     flatten(item, speed, nx, ny);
-    if (speed > HARD) sparks(item.x - nx * item.r, item.y - ny * item.r, nx, ny, speed);
+    // Not from a shaken pile: every logo in it hits the edge at once.
+    if (speed > HARD && (item === ball || performance.now() - shaken > 400)) sparks(item.x - nx * item.r, item.y - ny * item.r, nx, ny, speed);
     if (item !== ball) return;
     aiming = false;
     landed ||= ny < 0;
@@ -395,6 +400,23 @@ export function slingshot(panel: HTMLDialogElement) {
     }
   }
 
+  // Only the loose logos. The button and anything in a hand stay as they are.
+  const shaking = shake((vx, vy) => {
+    if (reducedMotion.matches) return;
+    for (const item of loose) {
+      if (item.held) continue;
+      item.vx += vx;
+      item.vy += vy;
+      const slowDown = Math.min(1, TOP_SPEED / speedOf(item));
+      item.vx *= slowDown;
+      item.vy *= slowDown;
+      item.el.classList.remove("fading");
+      shaken = performance.now();
+      wake();
+    }
+  });
+  pit.addEventListener("touchend", shaking.ask);
+
   panel.addEventListener("pointerdown", (event) => {
     const el = (event.target as Element).closest(".socket a, .tool-ball");
     if (!el || event.button !== 0) return;
@@ -456,6 +478,7 @@ export function slingshot(panel: HTMLDialogElement) {
     // The logos fade out with the panel. Opening it again halfway cancels the fade, which ends the wait too.
     await Promise.allSettled(panel.getAnimations().map((fade) => fade.finished));
     cancelAnimationFrame(frame);
+    shaking.stop();
     frame = freeze = 0;
     held.clear();
     reload();
