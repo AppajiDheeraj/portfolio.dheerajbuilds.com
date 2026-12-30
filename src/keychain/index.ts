@@ -1,5 +1,5 @@
 // Brings the keychain to life: loads it, runs the physics while something moves, and lets you
-// pick the charms up. A click on a charm opens its link; a drag never does.
+// pick the charms up. A quick click on a charm opens its link; holding or dragging it never does.
 import { charms, clasp, hang, ring } from "./charms";
 import { loadParts } from "./parts";
 import { add, type Body, dot, length, scale, sub, turn, type Vec } from "./physics";
@@ -82,14 +82,7 @@ async function start() {
   const pick = (event: PointerEvent) => pickNear(event, 0) ?? pickNear(event, 0.6);
   const linkOf = (body?: Body) => links.get(charms.find((charm) => charm.body === body)?.name ?? "");
 
-  let hover: HTMLElement | undefined;
-  const point = (link?: HTMLElement) => {
-    if (link === hover) return;
-    hover?.removeAttribute("data-on");
-    hover = link;
-    hover?.setAttribute("data-on", "");
-  };
-  // Keeps each link's label and focus ring on its charm.
+  // Keeps each link's name and focus ring on its charm.
   const labels = () => {
     for (const { name, body } of charms) {
       const link = links.get(name);
@@ -102,14 +95,14 @@ async function start() {
     }
   };
 
-  let hand: { id: number; x: number; y: number; moved: boolean; depth: number; body: Body } | undefined;
+  let hand: { id: number; since: number; x: number; y: number; moved: boolean; depth: number; body: Body } | undefined;
   stage.addEventListener("pointerdown", (event) => {
     if (hand || event.button !== 0) return;
     const found = pick(event);
     if (!found) return;
     event.preventDefault(); // no text selection
     stage.setPointerCapture(event.pointerId);
-    hand = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false, depth: found.at[2], body: found.body };
+    hand = { id: event.pointerId, since: event.timeStamp, x: event.clientX, y: event.clientY, moved: false, depth: found.at[2], body: found.body };
     if (calm.matches) return;
     const { spin } = found.body;
     const on = turn([-spin[0], -spin[1], -spin[2], spin[3]], sub(found.at, found.body.at));
@@ -120,15 +113,12 @@ async function start() {
   stage.addEventListener("pointermove", (event) => {
     if (!hand) {
       if (event.pointerType === "touch") return;
-      const body = pick(event)?.body;
-      stage.toggleAttribute("data-over", !!body);
-      point(linkOf(body));
+      stage.toggleAttribute("data-over", !!pick(event));
       return;
     }
     if (event.pointerId !== hand.id) return;
     if (Math.hypot(event.clientX - hand.x, event.clientY - hand.y) > (event.pointerType === "touch" ? 9 : 5)) hand.moved = true;
     if (!hand.moved || !world.held) return;
-    point();
     const box = area.getBoundingClientRect();
     const [from, along] = scene.ray(event.clientX - box.left, event.clientY - box.top, width, height);
     const depth = Math.min(3.5, hand.depth + 1.5); // a little closer, so it passes in front of the others
@@ -137,20 +127,23 @@ async function start() {
   });
   const release = (event: PointerEvent) => {
     if (event.pointerId !== hand?.id) return;
-    const { moved, body } = hand;
+    const { moved, since, body } = hand;
     hand = undefined;
     world.held = undefined;
     delete stage.dataset.holding;
-    if (event.type === "pointerup" && !moved) linkOf(body)?.click();
+    if (event.type === "pointerup" && !moved && event.timeStamp - since < 400) linkOf(body)?.click();
   };
   stage.addEventListener("pointerup", release);
   stage.addEventListener("pointercancel", release);
   stage.addEventListener("lostpointercapture", release);
   stage.addEventListener("pointerleave", () => {
-    if (hand) return;
-    stage.removeAttribute("data-over");
-    point();
+    if (!hand) stage.removeAttribute("data-over");
   });
+  // A second finger must not zoom the page while a charm is held. Otherwise it may.
+  for (const type of ["touchstart", "touchmove"] as const)
+    page.addEventListener(type, (event) => {
+      if (hand && event.touches.length > 1 && event.cancelable) event.preventDefault();
+    }, { passive: false });
 
   new ResizeObserver(layout).observe(area);
   new MutationObserver(layout).observe(document.documentElement, { attributeFilter: ["data-theme"] });

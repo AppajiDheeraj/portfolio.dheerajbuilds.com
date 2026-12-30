@@ -50,8 +50,8 @@ export const clasp = new Body(9, [5, 9, 1.4], [0, -3, 0], [ball(-1.7, -6, 0.8), 
 export const ring = new Body(1.6, [4, 4, 0.8], [0, -2.03, 0], around(8, 1.73, -2.03, 0.3), true);
 
 export function hang() {
-  const world = new World(clasp);
   clasp.at = [...clasp.centre];
+  const world = new World(clasp, [0, 2.1, 0]); // the top of its loop
   ring.at = add([0, -7.15, 0], ring.centre);
   ring.home = { x: 0, z: 0, yaw: 0, pull: 0 };
   world.bodies.push(ring);

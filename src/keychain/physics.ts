@@ -10,6 +10,7 @@ const STEP = 1 / 720; // seconds
 const GRAVITY = 105;
 const BOUNCE = 0.3;
 const FRICTION = 0.25;
+const LEAN = 0.055; // radians the clasp tilts easily
 const GRIP = 2600; // the strongest pull of a hand, about eight times the face's weight
 
 export const add = (a: Vec, b: Vec, k = 1): Vec => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -99,15 +100,15 @@ export class World {
   ropes: Rope[] = [];
   hits: Hit[] = []; // steel on steel since the last frame, for sparks
   held?: { body: Body; on: Vec; to: Vec };
-  anchor: Body; // the clasp: springs back to where it belongs
+  anchor: Body; // the clasp: swings from a fixed point, but never far
   still = 0; // seconds since anything moved
-  private hanging = 0;
-  private stiffness = 1;
 
-  constructor(anchor: Body) {
+  constructor(anchor: Body, pin: Vec) {
     this.anchor = anchor;
-    anchor.weight = 0;
     this.bodies.push(anchor);
+    const hook = new Body(Infinity); // too heavy to move
+    hook.at = anchor.point(pin);
+    this.join(hook, [0, 0, 0], anchor, pin);
   }
 
   join(a: Body, onA: Vec, b: Body, onB: Vec, max = 0, min = 0) {
@@ -199,7 +200,6 @@ export class World {
 
   // Call once everything is hung.
   ready() {
-    this.hanging = this.bodies.reduce((sum, body) => sum + body.weight / body.light, 0);
     const pair = (a: Body, b: Body) => {
       for (const [p, q] of [[a, b], [b, a]]) this.joined.set(p, (this.joined.get(p) ?? new Set()).add(q));
     };
@@ -226,14 +226,10 @@ export class World {
         body.turning[1] += (-90 * off - 3 * body.turning[1]) * STEP;
       }
       if (body === anchor) {
-        const spring = 330 * this.stiffness;
-        const drag = 2 * 0.55 * Math.sqrt(spring);
-        const free = this.held?.body === anchor;
-        const up = GRAVITY * this.hanging * body.light;
-        for (const i of [0, 1, 2]) {
-          if (!free) body.speed[i] += (spring * (body.centre[i] - body.at[i]) - drag * body.speed[i] + (i === 1 ? up : 0)) * STEP;
-          body.turning[i] += (-420 * 2 * body.spin[i] * Math.sign(body.spin[3] || 1) - 24 * body.turning[i]) * STEP;
-        }
+        // The further it tilts, the harder it resists, so it never reaches the 4s beside it.
+        const tilt = 2 * Math.hypot(body.spin[0], body.spin[1], body.spin[2]);
+        const spring = 420 * (1 + (tilt / LEAN) ** 4);
+        for (const i of [0, 1, 2]) body.turning[i] += (-spring * 2 * body.spin[i] * Math.sign(body.spin[3] || 1) - 24 * body.turning[i]) * STEP;
       }
       body.speed = scale(body.speed, calm);
       body.turning = scale(body.turning, calmTurn);
@@ -283,8 +279,6 @@ export class World {
 
   private spare = 0;
   run(seconds: number) {
-    // After a pull the clasp drifts back gently, then holds firm.
-    this.stiffness = this.held?.body === this.anchor ? 0.25 : Math.min(1, this.stiffness + seconds * 0.6);
     this.spare += seconds;
     for (; this.spare >= STEP; this.spare -= STEP) this.step();
     const quick = this.bodies.some((body) => body.loose[0] && length(body.speed) + length(body.turning) * 1.5 > 0.4);
