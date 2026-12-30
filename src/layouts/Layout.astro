@@ -33,6 +33,5 @@ const { title, description = profile.seoDescription } = Astro.props;
   </head>
   <body>
     <slot />
-    {import.meta.env.DEV && <script is:inline type="module" src="/src/agentation.ts" />}
   </body>
 </html>
