@@ -2,7 +2,7 @@
 // pick the charms up. A quick click on a charm opens its link; holding or dragging it never does.
 import { charms, clasp, hang, ring } from "./charms";
 import { loadParts } from "./parts";
-import { add, type Body, dot, length, scale, sub, turn, type Vec } from "./physics";
+import { add, type Body, dot, length, scale, sub, turn, unturn, type Vec } from "./physics";
 import { Scene } from "./scene";
 
 const stage = document.querySelector<HTMLElement>("[data-stage]")!;
@@ -23,7 +23,7 @@ async function start() {
   ]);
   const world = hang();
   if (calm.matches) {
-    world.run(4); // settled, as it won't move
+    for (let i = 0; i < 240; i++) world.run(1 / 60); // settled, as it won't move
     world.hits = [];
   } else {
     for (const { body } of charms) body.speed = [6, 0, 0]; // a gentle swing says it's real
@@ -59,11 +59,14 @@ async function start() {
     frame = requestAnimationFrame(draw);
   };
 
-  // Which part is under the pointer, and where on it.
+  // Which part is under the pointer, and where on it: halfway through, as if between two fingers.
+  const rayTo = (event: PointerEvent) => {
+    const box = area.getBoundingClientRect();
+    return scene.ray(event.clientX - box.left, event.clientY - box.top, width, height);
+  };
   const bodies: Body[] = [...charms.map((charm) => charm.body), clasp, ring];
   const pickNear = (event: PointerEvent, extra: number) => {
-    const box = area.getBoundingClientRect();
-    const [from, along] = scene.ray(event.clientX - box.left, event.clientY - box.top, width, height);
+    const [from, along] = rayTo(event);
     let best: { body: Body; at: Vec } | undefined;
     let nearest = Infinity;
     for (const body of bodies)
@@ -74,7 +77,7 @@ async function start() {
         const reach = ball.r + extra;
         if (miss > reach) continue;
         const front = middle - Math.sqrt(reach * reach - miss * miss);
-        if (front < nearest) [nearest, best] = [front, { body, at: add(from, along, front) }];
+        if (front < nearest) [nearest, best] = [front, { body, at: add(from, along, middle) }];
       }
     return best;
   };
@@ -95,42 +98,50 @@ async function start() {
     }
   };
 
-  let hand: { id: number; since: number; x: number; y: number; moved: boolean; depth: number; body: Body } | undefined;
+  type Hand = { id: number; since: number; x: number; y: number; moved: boolean; depth: number; body: Body; path: { time: number; at: Vec }[] };
+  let hand: Hand | undefined;
   stage.addEventListener("pointerdown", (event) => {
     if (hand || event.button !== 0) return;
     const found = pick(event);
     if (!found) return;
     event.preventDefault(); // no text selection
     stage.setPointerCapture(event.pointerId);
-    hand = { id: event.pointerId, since: event.timeStamp, x: event.clientX, y: event.clientY, moved: false, depth: found.at[2], body: found.body };
+    const { body, at } = found;
+    hand = { id: event.pointerId, since: event.timeStamp, x: event.clientX, y: event.clientY, moved: false, depth: at[2], body, path: [] };
     if (calm.matches) return;
-    const { spin } = found.body;
-    const on = turn([-spin[0], -spin[1], -spin[2], spin[3]], sub(found.at, found.body.at));
-    world.held = { body: found.body, on, to: found.at };
+    world.held = { body, on: unturn(body.spin, sub(at, body.at)), at, to: at };
     stage.dataset.holding = "";
     wake();
   });
   stage.addEventListener("pointermove", (event) => {
     if (!hand) {
-      if (event.pointerType === "touch") return;
-      stage.toggleAttribute("data-over", !!pick(event));
+      if (event.pointerType !== "touch") stage.toggleAttribute("data-over", !!pick(event));
       return;
     }
     if (event.pointerId !== hand.id) return;
-    if (Math.hypot(event.clientX - hand.x, event.clientY - hand.y) > (event.pointerType === "touch" ? 9 : 5)) hand.moved = true;
-    if (!hand.moved || !world.held) return;
-    const box = area.getBoundingClientRect();
-    const [from, along] = scene.ray(event.clientX - box.left, event.clientY - box.top, width, height);
-    const depth = Math.min(3.5, hand.depth + 1.5); // a little closer, so it passes in front of the others
-    world.held.to = add(from, along, (depth - from[2]) / along[2]);
+    const far = Math.hypot(event.clientX - hand.x, event.clientY - hand.y);
+    if (far > (event.pointerType === "touch" ? 9 : 5)) hand.moved = true; // no longer a click
+    if (!world.held) return;
+    const [from, along] = rayTo(event);
+    const depth = Math.min(3.5, hand.depth + 1.5 * Math.min(1, far / 80)); // lifted a little closer, to pass in front of the others
+    const at = add(from, along, (depth - from[2]) / along[2]);
+    world.held.to = at;
+    hand.path.push({ time: event.timeStamp, at });
+    if (hand.path.length > 20) hand.path.shift();
     wake();
   });
   const release = (event: PointerEvent) => {
     if (event.pointerId !== hand?.id) return;
-    const { moved, since, body } = hand;
+    const { moved, since, body, path } = hand;
     hand = undefined;
-    world.held = undefined;
     delete stage.dataset.holding;
+    if (world.held) {
+      // Thrown as fast as the hand went in the last moment, so it doesn't matter when in a frame you let go.
+      const last = path.filter(({ time }) => event.timeStamp - time < 80);
+      const [first, end] = [last[0], last.at(-1)];
+      const time = (event.timeStamp - first?.time) / 1000;
+      world.drop(time > 0.01 ? scale(sub(end.at, first.at), 1 / time) : undefined);
+    }
     if (event.type === "pointerup" && !moved && event.timeStamp - since < 400) linkOf(body)?.click();
   };
   stage.addEventListener("pointerup", release);

@@ -3,7 +3,7 @@
 import { Camera, Geometry, Mesh, Program, Renderer, Texture, Transform } from "ogl";
 import { charms, clasp, ring } from "./charms";
 import type { Shape } from "./parts";
-import { add, type Body, cross, dot, length, type Quat, scale, sub, turn, type Vec, type World } from "./physics";
+import { add, type Body, cross, dot, length, type Quat, scale, sub, turn, unturn, type Vec, type World } from "./physics";
 
 const DISTANCE = 70; // from the camera to the page
 const SPARKS = 48;
@@ -186,6 +186,7 @@ export class Scene {
   private geometry: Record<string, Geometry> = {};
   private program: Program;
   private shadow: Program;
+  private wall: Mesh;
   private outline: { body: Body; at: Vec; r: number; owner: number }[] = [];
   private sparks: Spark[] = [];
   private sparkMesh: Mesh;
@@ -223,13 +224,13 @@ export class Scene {
     });
     this.shadow = new Program(gl, { vertex: shadowVertex, fragment: define(shadowFragment), transparent: true, depthTest: false, depthWrite: false, uniforms: { balls, strength: { value: 1 } } });
 
-    const wall = new Mesh(gl, {
-      geometry: new Geometry(gl, { position: { size: 3, data: new Float32Array([-40, -40, -3, 40, -40, -3, -40, 20, -3, 40, 20, -3]) } }),
+    this.wall = new Mesh(gl, {
+      geometry: new Geometry(gl, { position: { size: 3, data: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0]) } }),
       program: this.shadow,
       mode: gl.TRIANGLE_STRIP,
       frustumCulled: false,
     });
-    wall.setParent(this.root);
+    this.wall.setParent(this.root);
 
     for (const [name, { position, normal, surface, index }] of Object.entries(shapes))
       this.geometry[name] = new Geometry(gl, { position: { size: 3, data: position }, normal: { size: 3, data: normal }, surface: { size: 2, data: surface }, index: { data: index } });
@@ -341,10 +342,16 @@ export class Scene {
       const p = add(body.at, turn(body.spin, at));
       this.program.uniforms.balls.value[i] = [...p, r];
     });
+    // The shadow only covers the charms and as far as it fades, as every pixel of it takes work.
+    const balls = this.program.uniforms.balls.value as number[][];
+    const edge = (k: 0 | 1, side: 1 | -1) => side * Math.max(...balls.map((ball) => side * ball[k] + (ball[3] + 1.1) * 2 + 1));
+    this.wall.position.set(edge(0, -1), edge(1, -1), -3);
+    this.wall.scale.set(edge(0, 1) - edge(0, -1), edge(1, 1) - edge(1, -1), 1);
+
     // The strap trails behind its clip.
     const body = charms[4].body;
     const { spin } = body;
-    const lag = turn([-spin[0], -spin[1], -spin[2], spin[3]], add(scale(body.speed, -0.045), scale(cross(body.turning, turn(spin, [0, -4, 0])), -0.05)));
+    const lag = unturn(spin, add(scale(body.speed, -0.045), scale(cross(body.turning, turn(spin, [0, -4, 0])), -0.05)));
     const ease = 1 - Math.exp(-seconds * 9);
     this.bend = add(this.bend, sub([clamp(lag[0], 0.7), 0, clamp(lag[2], 2.4)], this.bend), ease);
     this.strap[0] = this.bend[0];
@@ -378,10 +385,6 @@ export class Scene {
     });
     position.needsUpdate = tint.needsUpdate = true;
     this.sparkMesh.visible = this.sparks.length > 0;
-  }
-
-  lose() {
-    this.renderer.gl.getExtension("WEBGL_lose_context")?.loseContext();
   }
 }
 

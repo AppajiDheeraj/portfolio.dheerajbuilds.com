@@ -12,18 +12,28 @@ const BOUNCE = 0.3;
 const FRICTION = 0.25;
 const LEAN = 0.055; // radians the clasp tilts easily
 const GRIP = 2600; // the strongest pull of a hand, about eight times the face's weight
+const THROW = 80; // the fastest a charm can be thrown, so a wild flick can't tangle the chains
+const FIRM = 0.3; // how much of the way to the hand a held charm goes in one step
+const PINCH = 14; // how much fingers stop it from turning
+const FACING = 800; // how hard they keep it facing the viewer
+const GIVE = 0.1; // how far past the end of its chain a charm can be pulled
 
 export const add = (a: Vec, b: Vec, k = 1): Vec => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 export const sub = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-export const length = (a: Vec) => Math.hypot(a[0], a[1], a[2]);
+export const length = (a: Vec) => Math.sqrt(dot(a, a)); // much faster than Math.hypot
 export const scale = (a: Vec, k: number): Vec => [a[0] * k, a[1] * k, a[2] * k];
 export const turn = ([x, y, z, w]: Quat, v: Vec): Vec => {
-  const t = scale(cross([x, y, z], v), 2);
-  return add(add(v, t, w), cross([x, y, z], t));
+  // Written out, as everything calls it: v + 2w(q × v) + 2q × (q × v).
+  const a = 2 * (y * v[2] - z * v[1]);
+  const b = 2 * (z * v[0] - x * v[2]);
+  const c = 2 * (x * v[1] - y * v[0]);
+  return [v[0] + w * a + y * c - z * b, v[1] + w * b + z * a - x * c, v[2] + w * c + x * b - y * a];
 };
-const unturn = ([x, y, z, w]: Quat, v: Vec) => turn([-x, -y, -z, w], v);
+export const unturn = ([x, y, z, w]: Quat, v: Vec) => turn([-x, -y, -z, w], v);
+
+const apart = (a: Vec, b: Vec, reach: number) => Math.abs(a[0] - b[0]) > reach || Math.abs(a[1] - b[1]) > reach || Math.abs(a[2] - b[2]) > reach;
 
 export class Body {
   at: Vec = [0, 0, 0];
@@ -34,7 +44,6 @@ export class Body {
   wasSpin: Quat = [0, 0, 0, 1];
   light: number; // 1 / mass
   loose: Vec; // 1 / how hard it is to turn, around its own axes
-  weight = 1; // 0 floats
   balls: Ball[]; // its shape, for crashes
   reach: number;
   centre: Vec; // of mass, from the point it hangs from
@@ -52,16 +61,34 @@ export class Body {
     this.metal = metal;
   }
 
-  // A point given from where it hangs, in the world.
+  // Where its balls are, measured from its centre. Only worked out again once it has turned.
+  private arms: Vec[] = [];
+  private armsFor?: Quat;
+  ballArms() {
+    if (this.armsFor !== this.spin) {
+      this.armsFor = this.spin;
+      this.arms = this.balls.map(({ at }) => turn(this.spin, at));
+    }
+    return this.arms;
+  }
+
+  // From its centre to a point given from where it hangs.
+  arm(local: Vec): Vec {
+    return this.loose[0] ? turn(this.spin, sub(local, this.centre)) : [0, 0, 0]; // a link is a single point
+  }
+
+  // The same point, in the world.
   point(local: Vec) {
-    return add(this.at, turn(this.spin, sub(local, this.centre)));
+    return add(this.at, this.arm(local));
   }
 
   speedAt(arm: Vec) {
     return add(this.speed, cross(this.turning, arm));
   }
 
+  // How easily a push at `arm` moves it.
   ease(arm: Vec, along: Vec) {
+    if (!this.loose[0]) return this.light;
     const c = unturn(this.spin, cross(arm, along));
     return this.light + c[0] * c[0] * this.loose[0] + c[1] * c[1] * this.loose[1] + c[2] * c[2] * this.loose[2];
   }
@@ -73,9 +100,12 @@ export class Body {
 
   rotate([x, y, z]: Vec, k = 0.5) {
     const [a, b, c, d] = this.spin;
-    const q = [a + k * (x * d + y * c - z * b), b + k * (y * d + z * a - x * c), c + k * (z * d + x * b - y * a), d - k * (x * a + y * b + z * c)];
-    const n = Math.hypot(...q);
-    this.spin = q.map((v) => v / n) as Quat;
+    const p = a + k * (x * d + y * c - z * b);
+    const q = b + k * (y * d + z * a - x * c);
+    const r = c + k * (z * d + x * b - y * a);
+    const s = d - k * (x * a + y * b + z * c);
+    const n = 1 / Math.sqrt(p * p + q * q + r * r + s * s);
+    this.spin = [p * n, q * n, r * n, s * n];
   }
 
   shift(arm: Vec, push: Vec, k: number) {
@@ -91,15 +121,16 @@ export class Body {
 
 type Joint = { a: Body; b: Body; onA: Vec; onB: Vec; max: number; min: number };
 type Contact = { a: Body; b: Body; armA: Vec; armB: Vec; normal: Vec; speed: number };
-export type Rope = { nodes: Body[]; from: Body; fromAt: Vec; to: Body };
+export type Rope = { length: number; nodes: Body[]; from: Body; fromAt: Vec; to: Body };
 export type Hit = { at: Vec; normal: Vec; speed: number };
 
 export class World {
   bodies: Body[] = [];
   joints: Joint[] = [];
   ropes: Rope[] = [];
+  private pairs: [Body, Body][] = [];
   hits: Hit[] = []; // steel on steel since the last frame, for sparks
-  held?: { body: Body; on: Vec; to: Vec };
+  held?: { body: Body; on: Vec; at: Vec; to: Vec }; // held `on` a point from its centre, by a hand moving from `at` to `to`
   anchor: Body; // the clasp: swings from a fixed point, but never far
   still = 0; // seconds since anything moved
 
@@ -133,12 +164,12 @@ export class World {
     }
     this.join(last, on, to, [0, 0, 0], link, link * 0.55);
     this.bodies.push(...nodes, to);
-    this.ropes.push({ nodes, from, fromAt, to });
+    this.ropes.push({ length: count * link, nodes, from, fromAt, to });
   }
 
   private hold({ a, b, onA, onB, max, min }: Joint) {
-    const armA = turn(a.spin, sub(onA, a.centre));
-    const armB = turn(b.spin, sub(onB, b.centre));
+    const armA = a.arm(onA);
+    const armB = b.arm(onB);
     const gap = sub(add(b.at, armB), add(a.at, armA));
     const distance = length(gap);
     const wrong = distance > max ? distance - max : distance < min ? distance - min : 0;
@@ -150,72 +181,72 @@ export class World {
   }
 
   private grip() {
-    const { body, on, to } = this.held;
-    const arm = turn(body.spin, sub(on, body.centre));
-    const gap = sub(to, add(body.at, arm));
+    const { body, on, at } = this.held;
+    const arm = turn(body.spin, on);
+    let goal = at;
+    const rope = this.ropes.find(({ to }) => to === body);
+    if (rope) {
+      const top = rope.from.point(rope.fromAt);
+      const line = sub(at, top);
+      const reach = rope.length + length(add(on, body.centre)) + GIVE;
+      if (length(line) > reach) goal = add(top, line, reach / length(line));
+    }
+    const gap = sub(goal, add(body.at, arm));
     const distance = length(gap);
     if (distance < 1e-6) return;
     const along = scale(gap, 1 / distance);
-    body.shift(arm, along, Math.min((distance * 0.12) / body.ease(arm, along), GRIP * STEP * STEP));
+    body.shift(arm, along, Math.min((distance * FIRM) / body.ease(arm, along), GRIP * STEP * STEP));
   }
 
   private collide(contacts: Contact[]) {
-    const { bodies } = this;
-    for (let i = 0; i < bodies.length; i++) {
-      for (let j = i + 1; j < bodies.length; j++) {
-        const a = bodies[i];
-        const b = bodies[j];
-        if (!a.reach || !b.reach || (!a.loose[0] && !b.loose[0])) continue; // links ignore each other
-        const reach = a.reach + b.reach;
-        if (Math.abs(a.at[0] - b.at[0]) > reach || Math.abs(a.at[1] - b.at[1]) > reach || Math.abs(a.at[2] - b.at[2]) > reach) continue;
-        if (this.touching(a, b)) continue;
-        for (const ballA of a.balls) {
-          const middleA = add(a.at, turn(a.spin, ballA.at));
-          for (const ballB of b.balls) {
-            const armB = turn(b.spin, ballB.at);
-            const gap = sub(add(b.at, armB), middleA);
-            const room = ballA.r + ballB.r;
-            const far = dot(gap, gap);
-            if (far >= room * room || far < 1e-9) continue;
-            const distance = Math.sqrt(far);
-            const normal = scale(gap, 1 / distance);
-            const armA = add(sub(middleA, a.at), normal, ballA.r);
-            const touchB = add(armB, normal, -ballB.r);
-            const push = ((room - distance) * 0.6) / (a.ease(armA, normal) + b.ease(touchB, normal));
-            const speed = dot(sub(b.speedAt(touchB), a.speedAt(armA)), normal);
-            a.shift(armA, normal, -push);
-            b.shift(touchB, normal, push);
-            contacts.push({ a, b, armA, armB: touchB, normal, speed });
-          }
+    for (const [a, b] of this.pairs) {
+      if (apart(a.at, b.at, a.reach + b.reach)) continue;
+      for (let i = 0; i < a.balls.length; i++) {
+        const middleA = add(a.at, a.ballArms()[i]);
+        const { r } = a.balls[i];
+        if (apart(middleA, b.at, r + b.reach)) continue;
+        for (let j = 0; j < b.balls.length; j++) {
+          const armB = b.ballArms()[j];
+          const room = r + b.balls[j].r;
+          const x = b.at[0] + armB[0] - middleA[0];
+          const y = b.at[1] + armB[1] - middleA[1];
+          const z = b.at[2] + armB[2] - middleA[2];
+          const far = x * x + y * y + z * z;
+          if (far >= room * room || far < 1e-9) continue;
+          const distance = Math.sqrt(far);
+          const normal = scale([x, y, z], 1 / distance);
+          const armA = add(sub(middleA, a.at), normal, r);
+          const touchB = add(armB, normal, -b.balls[j].r);
+          const push = ((room - distance) * 0.6) / (a.ease(armA, normal) + b.ease(touchB, normal));
+          const speed = dot(sub(b.speedAt(touchB), a.speedAt(armA)), normal);
+          a.shift(armA, normal, -push);
+          b.shift(touchB, normal, push);
+          contacts.push({ a, b, armA, armB: touchB, normal, speed });
         }
       }
     }
   }
 
-  // Joined pieces overlap by design, like links in a chain. So do a chain and what it hangs from.
-  private joined = new Map<Body, Set<Body>>();
-  private touching(a: Body, b: Body) {
-    return this.joined.get(a)?.has(b);
-  }
-
-  // Call once everything is hung.
+  // Lists what can crash into what. Call once everything is hung.
   ready() {
-    const pair = (a: Body, b: Body) => {
-      for (const [p, q] of [[a, b], [b, a]]) this.joined.set(p, (this.joined.get(p) ?? new Set()).add(q));
-    };
-    for (const { a, b } of this.joints) pair(a, b);
-    for (const { nodes, from, to } of this.ropes) {
-      nodes.slice(0, 2).forEach((node) => pair(node, from));
-      nodes.slice(-2).forEach((node) => pair(node, to));
-    }
+    // Joined pieces overlap by design, like links in a chain. So do a chain and what it hangs from.
+    const joined = this.joints.map(({ a, b }) => [a, b]);
+    for (const { nodes, from, to } of this.ropes) joined.push(...nodes.slice(0, 2).map((node) => [node, from]), ...nodes.slice(-2).map((node) => [node, to]));
+    this.pairs = this.bodies.flatMap((a, i) =>
+      this.bodies
+        .slice(i + 1)
+        .filter((b) => (a.loose[0] || b.loose[0]) && !joined.some((pair) => pair.includes(a) && pair.includes(b))) // links ignore each other
+        .map((b): [Body, Body] => [a, b]),
+    );
   }
 
   private step() {
     const { bodies, anchor } = this;
     const calm = Math.exp(-1.5 * STEP);
     const calmTurn = Math.exp(-2.8 * STEP);
+    const calmHeld = Math.exp(-(2.8 + PINCH) * STEP);
     for (const body of bodies) {
-      body.speed[1] -= GRAVITY * body.weight * STEP;
+      body.speed[1] -= GRAVITY * STEP;
       if (body.home) {
         const { x, z, yaw, pull } = body.home;
         body.speed[0] += (x - body.at[0]) * pull * STEP;
@@ -225,6 +256,7 @@ export class World {
         const off = Math.sin((Math.atan2(front[0], front[2]) - yaw) / 2);
         body.turning[1] += (-90 * off - 3 * body.turning[1]) * STEP;
       }
+      if (body === this.held?.body) body.turning = add(body.turning, cross(turn(body.spin, [0, 0, 1]), [0, 0, 1]), FACING * STEP);
       if (body === anchor) {
         // The further it tilts, the harder it resists, so it never reaches the 4s beside it.
         const tilt = 2 * Math.hypot(body.spin[0], body.spin[1], body.spin[2]);
@@ -232,7 +264,7 @@ export class World {
         for (const i of [0, 1, 2]) body.turning[i] += (-spring * 2 * body.spin[i] * Math.sign(body.spin[3] || 1) - 24 * body.turning[i]) * STEP;
       }
       body.speed = scale(body.speed, calm);
-      body.turning = scale(body.turning, calmTurn);
+      body.turning = scale(body.turning, body === this.held?.body ? calmHeld : calmTurn);
       body.was = body.at;
       body.wasSpin = body.spin;
       body.at = add(body.at, body.speed, STEP);
@@ -277,10 +309,29 @@ export class World {
     }
   }
 
+  // Lets go of what is held, which flies on as fast as the hand was going.
+  drop(speed?: Vec) {
+    const { body, on } = this.held;
+    this.held = undefined;
+    if (!speed) return;
+    const arm = turn(body.spin, on);
+    const change = sub(scale(speed, Math.min(1, THROW / (length(speed) || 1))), body.speedAt(arm));
+    const size = length(change);
+    if (size > 1e-6) body.kick(arm, scale(change, 1 / size), size / body.ease(arm, scale(change, 1 / size)));
+  }
+
   private spare = 0;
   run(seconds: number) {
     this.spare += seconds;
-    for (; this.spare >= STEP; this.spare -= STEP) this.step();
+    // The hand moves evenly through the steps. In one jump, it would jerk the charm on every frame.
+    const steps = Math.floor(this.spare / STEP);
+    const { held } = this;
+    const move = held && scale(sub(held.to, held.at), 1 / steps);
+    for (let i = 0; i < steps; i++) {
+      if (held) held.at = add(held.at, move);
+      this.step();
+    }
+    this.spare -= steps * STEP;
     const quick = this.bodies.some((body) => body.loose[0] && length(body.speed) + length(body.turning) * 1.5 > 0.4);
     this.still = quick || this.held ? 0 : this.still + seconds;
   }
