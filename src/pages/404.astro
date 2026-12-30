@@ -71,7 +71,15 @@ const charms = [
 <style>
   main {
     /* One unit of the 3D models. With some air, the keychain is 27.8 of them tall. */
-    --u: min((100svh - 176px) / 27.8, (100vw - 24px) / 20.5);
+    --u: min((100svh - var(--around)) / 27.8, (100vw - 24px) / 20.5);
+    --around: 176px; /* the header and the text */
+  }
+
+  /* Room for the row of links. */
+  @media (hover: none) {
+    main {
+      --around: 244px;
+    }
   }
 
   .stage {
