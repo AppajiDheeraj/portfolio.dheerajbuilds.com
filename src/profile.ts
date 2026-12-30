@@ -10,6 +10,12 @@ export const profile = {
     { name: "WEC NITK", href: "https://webclub.nitk.ac.in/", logo: "wec-nitk.png" },
     { name: "TEDx NITK", href: "https://www.ted.com/tedx/events?q=NITK", logo: "tedx.svg" },
   ],
+  // Files are in src/assets/work.
+  projects: [
+    { title: "Sentinel", summary: "AI purchasing in Slack, with a spending limit", image: "sentinel.jpg", icon: "icons/sentinel.png", href: "https://sentinel-rouge-delta.vercel.app", repo: "https://github.com/AppajiDheeraj/Sentinel" },
+    { title: "AgentStack", summary: "200+ tools for AI engineers, in one directory", image: "agentstack.jpg", icon: "icons/agentstack.png", href: "https://agentstack.dheerajbuilds.com", repo: "https://github.com/AppajiDheeraj/agentstack.dheerajbuilds.com" },
+    { title: "Meet.AI", summary: "Meetings with AI agents you create", image: "meet-ai.jpg", icon: "icons/meet-ai.svg", href: "https://meetai-pearl.vercel.app", repo: "https://github.com/AppajiDheeraj/meetai" },
+  ],
   links: {
     twitter: "https://x.com/AppajiDheeraj",
     linkedin: "https://www.linkedin.com/in/appaji-dheeraj/",

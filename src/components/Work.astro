@@ -1,20 +1,11 @@
 ---
+import type { ImageMetadata } from "astro";
 import { Image } from "astro:assets";
-import agentstack from "../assets/work/agentstack.jpg";
-import meetAi from "../assets/work/meet-ai.jpg";
-import sentinel from "../assets/work/sentinel.jpg";
-import agentstackIcon from "../assets/work/icons/agentstack.png";
-import meetAiIcon from "../assets/work/icons/meet-ai.svg";
-import sentinelIcon from "../assets/work/icons/sentinel.png";
 import GitHub from "../icons/github.svg";
 import Window from "../icons/window.svg";
 import { profile } from "../profile";
 
-const projects = [
-  { title: "Sentinel", summary: "AI purchasing in Slack, with a spending limit", image: sentinel, icon: sentinelIcon, href: "https://sentinel-rouge-delta.vercel.app", repo: "Sentinel" },
-  { title: "AgentStack", summary: "200+ tools for AI engineers, in one directory", image: agentstack, icon: agentstackIcon, href: "https://agentstack.dheerajbuilds.com", repo: "agentstack.dheerajbuilds.com" },
-  { title: "Meet.AI", summary: "Meetings with AI agents you create", image: meetAi, icon: meetAiIcon, href: "https://meetai-pearl.vercel.app", repo: "meetai" },
-];
+const files = import.meta.glob<ImageMetadata>("../assets/work/**", { eager: true, import: "default" });
 const external = { target: "_blank", rel: "noopener" };
 const action =
   "press relative flex h-7 items-center gap-1.5 rounded-lg bg-surface px-2 text-[13px] text-heading hover:bg-surface-hover pointer-coarse:before:absolute pointer-coarse:before:-inset-x-0.75 pointer-coarse:before:-inset-y-2";
@@ -22,12 +13,12 @@ const action =
 
 <ul class="grid gap-10">
   {
-    projects.map(({ title, summary, image, icon, href, repo }, i) => (
+    profile.projects.map(({ title, summary, image, icon, href, repo }, i) => (
       <li>
         {/* The same link as Visit, so the keyboard and screen readers skip it. */}
         <a class="press relative block aspect-11/7 overflow-hidden rounded-[10px] after:absolute after:inset-0 after:rounded-[inherit] after:border after:border-divider" href={href} {...external} tabindex="-1" aria-hidden="true">
           <Image
-            src={image}
+            src={files[`../assets/work/${image}`]}
             alt=""
             class="size-full object-cover"
             loading={i === 0 ? "eager" : "lazy"}
@@ -36,7 +27,7 @@ const action =
           />
         </a>
         <div class="mt-3.5 flex items-center gap-3 text-sm tracking-[-0.01em]">
-          <Image class="size-7 rounded-lg border border-divider bg-[white] object-contain" src={icon} width={84} alt="" />
+          <Image class="size-7 rounded-lg border border-divider bg-logo object-contain" src={files[`../assets/work/${icon}`]} width={84} alt="" />
           <p class="min-w-0 flex-1">
             <span class="block font-medium text-heading">{title}</span>
             {summary}
@@ -45,7 +36,7 @@ const action =
             <Window width="14" height="14" />
             Visit
           </a>
-          <a class={`${action} -ml-1.5`} href={`${profile.links.github}/${repo}`} {...external} aria-label={`${title} on GitHub`}>
+          <a class={`${action} -ml-1.5`} href={repo} {...external} aria-label={`${title} on GitHub`}>
             <GitHub width="14" height="14" />
           </a>
         </div>
