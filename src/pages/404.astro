@@ -106,8 +106,21 @@ const charms = [
     display: none;
   }
 
-  [data-keychain="off"] .zero {
-    display: inline;
+  /* Without the 3D: a plain 404. */
+  [data-keychain="off"] {
+    .stage {
+      height: auto;
+      margin-bottom: 32px;
+    }
+
+    .slot {
+      left: 0;
+      width: auto;
+    }
+
+    .zero {
+      display: inline;
+    }
   }
 
   /* As wide as the charms can be pulled. */

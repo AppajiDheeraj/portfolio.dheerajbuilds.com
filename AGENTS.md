@@ -14,6 +14,7 @@ Appaji Dheeraj's personal portfolio at portfolio.dheerajbuilds.com. It is one sc
 - Icons are `.svg` files in `src/icons`, imported as components.
 - The booking panel is `src/pages/booking.astro`, a page without `<html>` that `BookCall.astro` fetches after the home page loads. Its CSS is in `src/styles/booking.css` because Astro leaves `<style>` blocks out of such pages.
 - The resume is `src/pages/resume-panel.astro`, loaded the same way by `Bio.astro`, and covers the page. Its Tailwind classes are built by `src/styles/resume.css`, so the home page doesn't carry them. Its download button hides a slingshot (`src/slingshot.ts`): a click always downloads.
+- The 404 page's keychain is live 3D: shapes from `models/keychain.py` (see `models/README.md`), drawn with OGL by `src/keychain`. The clasp is the 0, and each charm except the strap is a link.
 - Fonts: Geist and Caveat through Astro's Fonts API in `astro.config.ts`. Size text columns in `em`, not `ch`: `ch` changes when the font arrives. Caveat only ships the letters listed there.
 - Comments explain why, never what.
 - Every page's HTML, CSS and inline scripts must stay under 14,000 bytes gzipped. For the home page: `npm run build && gzip -9c dist/index.html | wc -c`.

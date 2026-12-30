@@ -61,7 +61,7 @@ async function start() {
 
   // Which part is under the pointer, and where on it.
   const bodies: Body[] = [...charms.map((charm) => charm.body), clasp, ring];
-  const pick = (event: PointerEvent, extra: number) => {
+  const pickNear = (event: PointerEvent, extra: number) => {
     const box = area.getBoundingClientRect();
     const [from, along] = scene.ray(event.clientX - box.left, event.clientY - box.top, width, height);
     let best: { body: Body; at: Vec } | undefined;
@@ -78,6 +78,8 @@ async function start() {
       }
     return best;
   };
+  // Then a little around it, as the shapes have gaps and fingers aren't exact.
+  const pick = (event: PointerEvent) => pickNear(event, 0) ?? pickNear(event, 0.6);
   const linkOf = (body?: Body) => links.get(charms.find((charm) => charm.body === body)?.name ?? "");
 
   let hover: HTMLElement | undefined;
@@ -103,7 +105,7 @@ async function start() {
   let hand: { id: number; x: number; y: number; moved: boolean; depth: number; body: Body } | undefined;
   stage.addEventListener("pointerdown", (event) => {
     if (hand || event.button !== 0) return;
-    const found = pick(event, event.pointerType === "touch" ? 0.5 : 0.1);
+    const found = pick(event);
     if (!found) return;
     event.preventDefault(); // no text selection
     stage.setPointerCapture(event.pointerId);
@@ -118,7 +120,7 @@ async function start() {
   stage.addEventListener("pointermove", (event) => {
     if (!hand) {
       if (event.pointerType === "touch") return;
-      const body = pick(event, 0.1)?.body;
+      const body = pick(event)?.body;
       stage.toggleAttribute("data-over", !!body);
       point(linkOf(body));
       return;

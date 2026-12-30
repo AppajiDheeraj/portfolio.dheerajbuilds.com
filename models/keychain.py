@@ -530,7 +530,7 @@ def shade(mesh, normals, tree, rays=72, reach=3.2):
 
 PARTS = {"clasp": clasp, "ring": ring, "link": link, "bead": bead, "cord": cord, "crimp": crimp, "github": github, "x": x, "cup": cup, "strap": strap, "face": face}
 names = list(MATERIALS)
-header, streams, column = [], {k: [] for k in ("position", "normal", "shade", "material", "index")}, 0
+header, streams, column = [], {k: [] for k in ("position", "shade", "material", "index")}, 0
 for part, build in PARTS.items():
     obj = merge(build())
     obj.name = part
@@ -560,18 +560,12 @@ for part, build in PARTS.items():
         faces.append([order.setdefault(v, len(order)) for v in p.vertices])
     ids = list(order)
     points = np.array([mesh.vertices[v].co for v in ids])
-    facing = np.array([normals[v] for v in ids])
     # To the browser's axes: Y up, Z towards the viewer.
-    points, facing = points[:, [0, 2, 1]] * (1, 1, -1), facing[:, [0, 2, 1]] * (1, 1, -1)
+    points = points[:, [0, 2, 1]] * (1, 1, -1)
     reach = float(np.abs(points).max())
-    q = np.round(points / reach * 4095).astype(np.int32)
-    o = facing / np.abs(facing).sum(1, keepdims=True)  # octahedral: a direction in two numbers
-    flip = o[:, 2] < 0
-    folded = (1 - np.abs(o[:, [1, 0]])) * np.where(o[:, :2] >= 0, 1, -1)
-    octa = np.round(np.where(flip[:, None], folded, o[:, :2]) * 1023).astype(np.int32)
+    q = np.round(points / reach * 16383).astype(np.int32)
     delta = lambda a: np.diff(a, axis=0, prepend=np.zeros((1,) + a.shape[1:], a.dtype))
     streams["position"].append(delta(q).T.ravel().astype("<i2"))
-    streams["normal"].append(delta(octa).T.ravel().astype("<i2"))
     streams["shade"].append(delta(np.round(np.array([light[v] for v in ids]) * 63).astype(np.int32)).astype("i1"))
     streams["material"].append(delta(np.array([slot[v] for v in ids], np.int32)).astype("i1"))
     index = np.array(faces, np.int32)
@@ -590,7 +584,7 @@ def split(a):  # low bytes, then high bytes: they compress better apart
     return b.T.tobytes()
 
 
-body = b"".join(split(np.concatenate(streams[k])) for k in ("position", "index", "normal", "shade", "material"))
+body = b"".join(split(np.concatenate(streams[k])) for k in ("position", "index", "shade", "material"))
 with open(os.path.join(OUT, "keychain.bin"), "wb") as f:
     f.write(gzip.compress(len(head).to_bytes(4, "little") + head + body, 9, mtime=0))
 print("SIZE", os.path.getsize(os.path.join(OUT, "keychain.bin")), "TRIANGLES", sum(h["triangles"] for h in header))

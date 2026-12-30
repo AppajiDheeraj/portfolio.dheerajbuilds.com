@@ -1,5 +1,7 @@
 // Reads the models that models/keychain.py wrote. Numbers are stored as steps from the one before,
 // which gzip shrinks well, and the browser can unzip them by itself.
+import { cross } from "./physics";
+
 type Part = { name: string; vertices: number; triangles: number; scale: number };
 export type Shape = { position: Float32Array; normal: Float32Array; surface: Float32Array; index: Uint16Array };
 
@@ -26,25 +28,24 @@ export async function loadParts(url: string) {
   };
   const positions = stream((part) => part.vertices * 3, 2);
   const indices = stream((part) => part.triangles * 3, 2);
-  const normals = stream((part) => part.vertices * 2, 2);
   const shades = stream((part) => part.vertices, 1);
   const materials = stream((part) => part.vertices, 1);
 
   const shapes: Record<string, Shape> = {};
   for (const { name, vertices, triangles, scale } of parts) {
     const xyz = [positions(vertices), positions(vertices), positions(vertices)];
-    const [u, v] = [normals(vertices), normals(vertices)];
     const [shade, material] = [shades(vertices), materials(vertices)];
     const shape = { position: new Float32Array(vertices * 3), normal: new Float32Array(vertices * 3), surface: new Float32Array(vertices * 2), index: new Uint16Array(indices(triangles * 3)) };
     for (let i = 0; i < vertices; i++) {
-      for (const k of [0, 1, 2]) shape.position[i * 3 + k] = (xyz[k][i] / 4095) * scale;
-      // The direction was folded into a square.
-      let [x, y] = [u[i] / 1023, v[i] / 1023];
-      const z = 1 - Math.abs(x) - Math.abs(y);
-      if (z < 0) [x, y] = [(1 - Math.abs(y)) * (x < 0 ? -1 : 1), (1 - Math.abs(x)) * (y < 0 ? -1 : 1)];
-      const n = Math.hypot(x, y, z);
-      shape.normal.set([x / n, y / n, z / n], i * 3);
+      for (const k of [0, 1, 2]) shape.position[i * 3 + k] = (xyz[k][i] / 16383) * scale;
       shape.surface.set([shade[i] / 63, material[i]], i * 2);
+    }
+    // Which way each point faces: the average of its triangles, where bigger ones count more.
+    const { position, normal, index } = shape;
+    for (let i = 0; i < index.length; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => position.subarray(index[i + k] * 3, index[i + k] * 3 + 3));
+      const out = cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]]);
+      for (const k of [0, 1, 2]) for (const axis of [0, 1, 2]) normal[index[i + k] * 3 + axis] += out[axis];
     }
     shapes[name] = shape;
   }
