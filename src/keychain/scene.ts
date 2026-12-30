@@ -7,6 +7,7 @@ import type { Shape } from "./parts";
 import { add, type Body, cross, dot, length, type Quat, scale, sub, turn, unturn, type Vec, type World } from "./physics";
 
 const DISTANCE = 70; // from the camera to the page
+const PRESSED = 0.97; // how small a pressed charm gets, like the site's buttons
 const RING = -2; // the ring's number in the shader, as the chains darken it where they touch
 const FACE = { y: -3.7, size: 8.3 }; // where the picture sits on its charm, as in models/keychain.py
 
@@ -206,6 +207,8 @@ export class Scene {
   private world: World;
   unit = 1; // CSS pixels per unit
   gate = 0; // how far the clasp's gate is open, in radians
+  pressed?: Body; // the charm a click is about to open
+  private seconds = 0; // since the last drawing
 
   constructor(canvas: HTMLCanvasElement, world: World, shapes: Record<string, Shape>, picture: ImageBitmap) {
     this.world = world;
@@ -252,7 +255,13 @@ export class Scene {
     for (const [name, { position, normal, surface, index }] of Object.entries(shapes))
       this.geometry[name] = new Geometry(gl, { position: { size: 3, data: position }, normal: { size: 3, data: normal }, surface: { size: 2, data: surface }, index: { data: index } });
 
-    const solid = (name: string, body: Body, self: number) => this.add(name, self, (mesh) => put(mesh, body.point([0, 0, 0]), body.spin));
+    const solid = (name: string, body: Body, self: number) => {
+      let size = 1; // it shrinks towards where it hangs, so its chain stays on
+      this.add(name, self, (mesh) => {
+        size += ((body === this.pressed ? PRESSED : 1) - size) * (1 - Math.exp(-this.seconds * 30));
+        put(mesh, body.point([0, 0, 0]), body.spin, size);
+      });
+    };
     solid("clasp", clasp, -1);
     this.add("gate", -1, (mesh) => {
       const [c, s] = [Math.cos(this.gate), Math.sin(this.gate)];
@@ -344,6 +353,7 @@ export class Scene {
   }
 
   draw(seconds: number) {
+    this.seconds = seconds;
     this.outline.forEach(({ body, at, r }, i) => {
       const p = add(body.at, turn(body.spin, at));
       this.program.uniforms.balls.value[i] = [...p, r];
@@ -387,8 +397,8 @@ function basis(mesh: Mesh, at: Vec, x: Vec, y: Vec, z: Vec, stretch = 1) {
   mesh.worldMatrixNeedsUpdate = true;
 }
 
-function put(mesh: Mesh, at: Vec, spin: Quat) {
-  basis(mesh, at, turn(spin, [1, 0, 0]), turn(spin, [0, 1, 0]), turn(spin, [0, 0, 1]));
+function put(mesh: Mesh, at: Vec, spin: Quat, size: number) {
+  basis(mesh, at, turn(spin, [size, 0, 0]), turn(spin, [0, size, 0]), turn(spin, [0, 0, size]));
 }
 
 // Lays a part between two points, turned by `twist` around that line. It faces where the charm does, but `ahead` keeps it towards the viewer.

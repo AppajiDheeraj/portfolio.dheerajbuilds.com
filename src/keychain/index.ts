@@ -66,6 +66,7 @@ async function start() {
       world.run(seconds);
     }
     scene.gate = gate.angle;
+    scene.pressed = !calm && hand && !hand.moved && linkOf(hand.body) ? hand.body : undefined;
     hover();
     scene.draw(seconds);
     labels();

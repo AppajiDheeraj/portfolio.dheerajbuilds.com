@@ -6,7 +6,7 @@ export type Vec = [number, number, number];
 export type Quat = [number, number, number, number];
 type Ball = { at: Vec; r: number };
 
-const STEP = 1 / 720; // seconds
+const STEP = 1 / 720; // seconds, or close to it
 const GRAVITY = 300; // the size of a real keychain asks for more, but then it is too quick to play with
 const DEPTH = 2.2; // how much harder a charm is kept in front of or behind the others than sideways
 const BOUNCE = 0.2;
@@ -23,6 +23,7 @@ const FARTHEST = 2.6; // radians from the bottom, where the eye is in the way
 const FIRM = 0.3; // how much of the way to the hand a held charm goes in one step
 const PINCH = 60; // how much fingers steady it
 const FACING = 1600; // how hard they keep it facing the viewer
+const PATIENCE = 0.35; // seconds a charm may lie on another one before it passes through
 const GIVE = 0.1; // how far past the end of its chain a charm can be pulled
 
 export const add = (a: Vec, b: Vec, k = 1): Vec => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -142,6 +143,7 @@ export class World {
   still = 0; // seconds since anything moved
   private stuck = 0; // seconds a charm has been lying on another one
   private free = false; // charms may pass through each other
+  private through = new Set<[Body, Body]>(); // those that still do, until they are clear of each other
   private thick = 0; // extra drag, to settle quickly
   private loose = 0; // seconds since the hand let go
 
@@ -186,7 +188,7 @@ export class World {
       const pull = unturn(from.spin, sub(nodes[0].at, from.point(fromAt)));
       const across = (pull[0] * Math.cos(slide.angle) + pull[1] * Math.sin(slide.angle)) / (length(pull) || 1);
       const loose = Math.sign(across) * Math.max(0, Math.abs(across) - RUB);
-      slide.angle += (loose * SLIDE + (rest - slide.angle) * RETURN) * STEP;
+      slide.angle += (loose * SLIDE + (rest - slide.angle) * RETURN) * this.tick;
       slide.angle = Math.max(-FARTHEST, Math.min(FARTHEST, slide.angle));
     }
     for (let i = 1; i < ropes.length; i++) {
@@ -230,12 +232,15 @@ export class World {
     const distance = length(gap);
     if (distance < 1e-6) return;
     const way = scale(gap, 1 / distance);
-    body.shift(arm, way, Math.min((distance * FIRM) / body.ease(arm, way), GRIP * STEP * STEP));
+    body.shift(arm, way, Math.min((distance * FIRM) / body.ease(arm, way), GRIP * this.tick * this.tick));
   }
 
   private collide(contacts: Contact[]) {
-    for (const [a, b] of this.pairs) {
-      if (apart(a.at, b.at, a.reach + b.reach)) continue;
+    for (const pair of this.pairs) {
+      const [a, b] = pair;
+      const passing = this.through.has(pair);
+      let clear = !this.free;
+      if (!passing && apart(a.at, b.at, a.reach + b.reach)) continue;
       for (let i = 0; i < a.balls.length; i++) {
         const middleA = add(a.at, a.ballArms()[i]);
         const { r } = a.balls[i];
@@ -249,6 +254,10 @@ export class World {
           const far = x * x + y * y + z * z;
           if (far >= room * room || far < 1e-9) continue;
           const distance = Math.sqrt(far);
+          if (passing) {
+            if (room - distance > 0.1) clear = false;
+            continue;
+          }
           const normal = scale([x, y, z], 1 / distance);
           const armA = add(sub(middleA, a.at), normal, r);
           const touchB = add(armB, normal, -b.balls[j].r);
@@ -259,6 +268,7 @@ export class World {
           contacts.push({ a, b, armA, armB: touchB, normal, speed });
         }
       }
+      if (passing && clear) this.through.delete(pair);
     }
   }
 
@@ -280,47 +290,47 @@ export class World {
   private step() {
     const { bodies, anchor } = this;
     for (const body of bodies) {
-      body.speed[1] -= GRAVITY * STEP;
+      body.speed[1] -= GRAVITY * this.tick;
       if (body.home) {
         const { x, z, yaw, pull, twist } = body.home;
-        body.speed[0] += (x - body.at[0]) * pull * STEP;
-        body.speed[2] += (z - body.at[2]) * pull * (DEPTH + this.stuck * 20) * STEP;
+        body.speed[0] += (x - body.at[0]) * pull * this.tick;
+        body.speed[2] += (z - body.at[2]) * pull * (DEPTH + this.stuck * 20) * this.tick;
         // The chain untwists, so it ends up facing forward again.
         const front = turn(body.spin, [0, 0, 1]);
         const off = Math.sin((Math.atan2(front[0], front[2]) - yaw) / 2);
-        body.turning[1] += (-twist * off - 0.3 * Math.sqrt(twist) * body.turning[1]) * STEP;
+        body.turning[1] += (-twist * off - 0.3 * Math.sqrt(twist) * body.turning[1]) * this.tick;
       }
-      if (body === this.held?.body) body.turning = add(body.turning, cross(turn(body.spin, [0, 0, 1]), [0, 0, 1]), FACING * STEP);
+      if (body === this.held?.body) body.turning = add(body.turning, cross(turn(body.spin, [0, 0, 1]), [0, 0, 1]), FACING * this.tick);
       if (body === anchor) {
         // The further it tilts, the harder it resists, so it never reaches the 4s beside it.
         const tilt = 2 * Math.hypot(body.spin[0], body.spin[1], body.spin[2]);
         const spring = 1200 * (1 + (tilt / LEAN) ** 4);
-        for (const i of [0, 1, 2]) body.turning[i] += (-spring * 2 * body.spin[i] * Math.sign(body.spin[3] || 1) - 40 * body.turning[i]) * STEP;
+        for (const i of [0, 1, 2]) body.turning[i] += (-spring * 2 * body.spin[i] * Math.sign(body.spin[3] || 1) - 40 * body.turning[i]) * this.tick;
       }
       const drag = this.thick + Math.min(30, Math.max(0, this.loose - 6) * 5) + SETTLE / (1 + dot(body.speed, body.speed)) + (body === this.held?.body ? PINCH : 0);
-      body.speed = scale(body.speed, 1 - (1.5 + drag) * STEP);
-      body.turning = scale(body.turning, 1 - (2.8 + drag) * STEP);
+      body.speed = scale(body.speed, 1 - (1.5 + drag) * this.tick);
+      body.turning = scale(body.turning, 1 - (2.8 + drag) * this.tick);
       body.was = body.at;
       body.wasSpin = body.spin;
-      body.at = add(body.at, body.speed, STEP);
-      if (body.loose[0]) body.rotate(body.turning, 0.5 * STEP);
+      body.at = add(body.at, body.speed, this.tick);
+      if (body.loose[0]) body.rotate(body.turning, 0.5 * this.tick);
     }
 
     const contacts: Contact[] = [];
     this.slide();
     if (this.held) this.grip();
-    if (!this.free) this.collide(contacts);
+    this.collide(contacts);
     // Down the chains, then back up: they stretch far less this way.
     for (const joint of this.joints) this.hold(joint);
     for (let i = this.joints.length - 1; i >= 0; i--) this.hold(this.joints[i]);
     if (this.held) this.grip();
 
     for (const body of bodies) {
-      body.speed = scale(sub(body.at, body.was), 1 / STEP);
+      body.speed = scale(sub(body.at, body.was), 1 / this.tick);
       if (!body.loose[0]) continue;
       const [a, b, c, d] = body.spin;
       const [x, y, z, w] = body.wasSpin;
-      const k = (2 / STEP) * (a * x + b * y + c * z + d * w < 0 ? -1 : 1);
+      const k = (2 / this.tick) * (a * x + b * y + c * z + d * w < 0 ? -1 : 1);
       body.turning = [(-d * x + a * w - b * z + c * y) * k, (-d * y + a * z + b * w - c * x) * k, (-d * z - a * y + b * x + c * w) * k];
     }
 
@@ -357,25 +367,27 @@ export class World {
     if (size > 1e-6) body.kick(arm, scale(change, 1 / size), size / body.ease(arm, scale(change, 1 / size)));
   }
 
-  private spare = 0;
+  private tick = STEP;
   run(seconds: number) {
-    this.spare += seconds;
+    // Whole steps that fill the frame exactly. With time left over, some frames would move further than others.
+    const steps = Math.round(seconds / STEP);
+    if (!steps) return;
+    this.tick = seconds / steps;
     // The hand moves evenly through the steps. In one jump, it would jerk the charm on every frame.
-    const steps = Math.floor(this.spare / STEP);
     const { held } = this;
     const move = held && scale(sub(held.to, held.at), 1 / steps);
     for (let i = 0; i < steps; i++) {
       if (held) held.at = add(held.at, move);
       this.step();
     }
-    this.spare -= steps * STEP;
     const quick = this.bodies.some((body) => body.loose[0] && length(body.speed) + length(body.turning) * 1.5 > 0.4);
     // A charm that came to lie on another one is drawn to its own depth until it slides off.
     // If that takes too long, it may pass through until all are back. Any sooner, and it would get stuck again.
     const off = Math.max(...this.ropes.map(({ to, bed }) => (bed && to !== this.held?.body ? length(sub(to.at, bed)) : 0)));
     const lying = this.ropes.some(({ to, bed }) => bed && to !== this.held?.body && length(sub(to.at, bed)) > 1 && length(to.speed) < 4);
-    this.stuck = Math.max(0, Math.min(this.held ? 1 : 2, this.stuck + (lying ? seconds : -2 * seconds)));
-    this.free = this.stuck === 2 || (this.free && off > 1);
+    this.stuck = Math.max(0, Math.min(this.held ? PATIENCE / 2 : PATIENCE, this.stuck + (lying ? seconds : -2 * seconds)));
+    if (this.stuck === PATIENCE) this.through = new Set(this.pairs);
+    this.free = this.stuck === PATIENCE || (this.free && off > 1);
     // Whatever still trembles after a while is brought to rest, so the page can stop drawing.
     this.loose = this.held ? 0 : this.loose + seconds;
     this.still = this.held || (this.loose < 10 && (quick || lying || this.free)) ? 0 : this.still + seconds;
