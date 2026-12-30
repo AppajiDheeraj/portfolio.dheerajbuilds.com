@@ -79,7 +79,7 @@ const symbol = (tool: string) => `/stack.svg#${tool.toLowerCase().replace(/[^a-z
                 <ul class="roles">
                   {entries.map(({ name, href, logo, inset, emblem, alt = "", role, result, dates }: Record<string, any>) => (
                     <li>
-                      <Image class:list={["role-logo", { inset, emblem }]} src={logos[`../assets/${logo}`]} width={84} height={84} fit="inside" alt={alt} />
+                      <Image class:list={["role-logo", { inset, emblem }]} src={logos[`../assets/${logo}`]} width={96} height={96} fit="inside" quality={75} alt={alt} />
                       <a href={href} target="_blank" rel="noopener">{name}</a>
                       <span class="dates">{dates}</span>
                       <p>{role}{result && <span class="result">. {result}</span>}</p>

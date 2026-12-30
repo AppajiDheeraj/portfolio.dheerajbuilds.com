@@ -5,7 +5,7 @@
 import Check from "../icons/check.svg";
 import Chevron from "../icons/chevron-right.svg";
 import Close from "../icons/close.svg";
-import { profile } from "../profile";
+import { booking, profile } from "../profile";
 import styles from "../styles/booking.css?inline";
 
 export const partial = true;
@@ -62,7 +62,7 @@ const textButton = "press inline-block text-on-primary underline decoration-popu
         <input class="field h-9" name="name" autocomplete="name" placeholder="Your name" aria-label="Name" required data-focus />
         <input class="field h-9" name="email" type="email" autocomplete="email" placeholder="Email for the invite" aria-label="Email" required />
         <textarea class="field h-21 resize-none py-2.25 leading-4.5" name="notes" placeholder="What should we talk about? (optional)" aria-label="What should we talk about? (optional)"></textarea>
-        <button id="book-submit" class={submit}>Book {profile.booking.minutes}-min call</button>
+        <button id="book-submit" class={submit}>Book {booking.minutes}-min call</button>
         <p id="book-error" role="alert" hidden>
           <span></span> <a class={textButton} href={profile.links.call} target="_blank" rel="noopener">Finish on Cal.com</a>
         </p>
@@ -92,8 +92,8 @@ const textButton = "press inline-block text-on-primary underline decoration-popu
 </template>
 
 <script>
-  import { bookSlot, calLink, getSlots, WINDOW_DAYS, type Slots } from "../cal";
-  import { profile } from "../profile";
+  import { bookSlot, calLink, getSlots, toKey, WINDOW_DAYS, type Slots } from "../cal";
+  import { booking } from "../profile";
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const button = $("book-button");
@@ -109,7 +109,7 @@ const textButton = "press inline-block text-on-primary underline decoration-popu
   const errorMessage = $("book-error");
 
   const STEPS = ["day", "time", "details", "done"];
-  const minutes = `${profile.booking.minutes} min`;
+  const minutes = `${booking.minutes} min`;
   const timeZoneName = new Intl.DateTimeFormat([], { timeZoneName: "longGeneric" })
     .formatToParts()
     .find((part) => part.type === "timeZoneName").value;
@@ -127,8 +127,6 @@ const textButton = "press inline-block text-on-primary underline decoration-popu
     return new Date(date.getFullYear(), date.getMonth() + offset, 1);
   }
 
-  // Swedish dates are written as 2026-01-31, the same way Cal.com keys its days.
-  const toKey = (date: Date) => date.toLocaleDateString("sv-SE");
   const formatDay = (key: string) =>
     new Date(`${key}T00:00`).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
   const formatTime = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -254,12 +252,12 @@ const textButton = "press inline-block text-on-primary underline decoration-popu
 
   // Arrow keys move between free days.
   daysGrid.addEventListener("keydown", (event) => {
-    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
-    if (!step) return;
+    const offset = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
+    if (!offset) return;
     event.preventDefault();
     const days = [...daysGrid.querySelectorAll("button")];
-    let index = days.indexOf(event.target as HTMLButtonElement) + step;
-    while (days[index]?.disabled) index += step;
+    let index = days.indexOf(event.target as HTMLButtonElement) + offset;
+    while (days[index]?.disabled) index += offset;
     days[index]?.focus();
   });
 

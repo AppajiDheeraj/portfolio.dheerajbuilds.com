@@ -35,6 +35,7 @@ export const profile = {
     "Start with https://portfolio.dheerajbuilds.com, then check https://github.com/AppajiDheeraj, " +
     "https://www.linkedin.com/in/appaji-dheeraj/ and https://x.com/AppajiDheeraj. " +
     "Summarize what Appaji builds, where Appaji has worked, and what Appaji seems to care about.",
-  // The Cal.com event behind "Book a call".
-  booking: { username: "appajidheeraj", eventTypeId: 6403291, eventSlug: "project-discovery", minutes: 20 },
 } as const;
+
+// The Cal.com event behind "Book a call". Apart from `profile`, so the booking script ships only this.
+export const booking = { username: "appajidheeraj", eventTypeId: 6403291, eventSlug: "project-discovery", minutes: 20 };

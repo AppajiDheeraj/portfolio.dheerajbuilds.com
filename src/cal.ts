@@ -1,7 +1,6 @@
 // The two Cal.com requests behind "Book a call".
-import { profile } from "./profile";
+import { booking } from "./profile";
 
-const { booking, links } = profile;
 const API = "https://api.cal.com/v2";
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -9,6 +8,9 @@ export const WINDOW_DAYS = 60;
 
 /** Free start times for each day: { "2026-01-31": ["2026-01-31T10:00:00.000+05:30"] } */
 export type Slots = Record<string, string[]>;
+
+// Swedish dates are written as 2026-01-31, the same way Cal.com keys its days.
+export const toKey = (date: Date) => date.toLocaleDateString("sv-SE");
 
 export async function getSlots(): Promise<Slots> {
   const start = new Date();
@@ -18,8 +20,8 @@ export async function getSlots(): Promise<Slots> {
   const query = new URLSearchParams({
     username: booking.username,
     eventTypeSlug: booking.eventSlug,
-    start: start.toLocaleDateString("sv-SE"),
-    end: end.toLocaleDateString("sv-SE"),
+    start: toKey(start),
+    end: toKey(end),
     timeZone,
   });
   const response = await fetch(`${API}/slots?${query}`, { headers: { "cal-api-version": "2024-09-04" } });
@@ -52,7 +54,7 @@ export async function bookSlot(start: string, { name, email, notes }: Record<str
 
 /** Cal.com's own booking page with everything filled in, for when the request fails. */
 export function calLink(start: string, details: Record<string, string>) {
-  const date = new Date(start).toLocaleDateString("sv-SE");
+  const date = toKey(new Date(start));
   const query = new URLSearchParams({ date, month: date.slice(0, 7), slot: new Date(start).toISOString(), ...details });
-  return `${links.call}/${booking.eventSlug}?${query}`;
+  return `https://cal.com/${booking.username}/${booking.eventSlug}?${query}`;
 }
