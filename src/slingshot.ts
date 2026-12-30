@@ -46,7 +46,7 @@ export function slingshot(panel: HTMLDialogElement) {
   const band = panel.querySelector(".band path");
   const tools = [...pit.querySelectorAll<HTMLElement>(".tool-ball")];
   const content = panel.querySelector(".columns");
-  const [note, reward] = panel.querySelectorAll<HTMLElement>(".pen-note span");
+  const notes = [...panel.querySelectorAll<HTMLElement>(".pen-note span")];
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
   let state: "ready" | "pulled" | "flying" = "ready";
@@ -98,17 +98,17 @@ export function slingshot(panel: HTMLDialogElement) {
     moveButton({ scale: [1, 0.6], opacity: [1, 0] }, 140).onfinish = () => {
       reload();
       dragged = false;
-      moveButton({ scale: [0.4, 1], opacity: [0, 1] }, 260).onfinish = showReward;
+      moveButton({ scale: [0.4, 1], opacity: [0, 1] }, 260).onfinish = updateNote;
     };
   }
 
-  // Once every logo has been knocked loose, the handwritten note is rewritten.
-  function showReward() {
-    if (found.size < tools.length || note.hidden) return;
-    const pen = note.parentElement;
+  // The handwritten note is rewritten after the first logos, and again after the last one.
+  function updateNote() {
+    const next = notes[found.size === tools.length ? 2 : found.size ? 1 : 0];
+    if (!next.hidden) return;
+    const pen = next.parentElement;
     pen.animate({ opacity: [1, 0] }, { duration: 140, easing: EASE_OUT }).onfinish = () => {
-      note.hidden = true;
-      reward.hidden = false;
+      for (const note of notes) note.hidden = note !== next;
       // Like pen-write in global.css.
       pen.animate({ clipPath: ["inset(-6px 100% -6px 0)", "inset(-6px -8px -6px 0)"] }, { duration: 500, easing: EASE_OUT });
     };
@@ -461,8 +461,7 @@ export function slingshot(panel: HTMLDialogElement) {
     band.removeAttribute("d");
     loose = [];
     found.clear();
-    note.hidden = false;
-    reward.hidden = true;
+    notes.forEach((note, i) => (note.hidden = i > 0));
     for (const tool of tools) {
       tool.hidden = true;
       tool.classList.remove("fading", "held");
