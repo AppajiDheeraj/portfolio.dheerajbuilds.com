@@ -139,10 +139,10 @@ html:has(#resume-panel[open]) {
   -webkit-touch-callout: none;
 }
 
-/* slingshot.ts moves these with translate, rotate and transform. That leaves scale and opacity for here. */
+/* slingshot.ts moves these with translate, rotate and transform. That leaves scale for here. */
 .tool-ball {
   transition: 160ms var(--ease-out);
-  transition-property: scale, opacity, background-color;
+  transition-property: scale, background-color;
 
   @starting-style {
     scale: 0.5;
@@ -153,11 +153,6 @@ html:has(#resume-panel[open]) {
     background-color: var(--color-surface-hover);
     scale: 1.12;
     cursor: grabbing;
-  }
-
-  &.fading {
-    opacity: 0;
-    transition: opacity 400ms ease 900ms;
   }
 }
 

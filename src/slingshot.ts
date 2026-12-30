@@ -23,9 +23,11 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 const speedOf = ({ vx, vy }: Ball) => Math.hypot(vx, vy);
 const newBall = (el: HTMLElement, x: number, y: number, mass: number) => ({
   el, x, y, mass, r: el.offsetWidth / 2, vx: 0, vy: 0, angle: 0,
+  gain: 1, turn: 0, lift: 0, bounce: BOUNCE, grip: 2.5, weight: 1, // how it takes a shake, see shuffle
   squash: 0, squashSpeed: 0, side: 0, // how flat the last hit pressed it, and from which side
   held: false, moved: false, toX: 0, toY: 0, gripX: 0, gripY: 0, // in a hand: where it's going, and where it's held
 });
+const UPRIGHT = { x: 0, y: 1 };
 type Ball = ReturnType<typeof newBall>;
 
 // The outline around two circles: a capsule, or just the first circle when it holds the other.
@@ -54,7 +56,6 @@ export function slingshot(panel: HTMLDialogElement) {
   let state: "ready" | "pulled" | "flying" = "ready";
   let ball: Ball; // the button, while it is out of its socket
   let loose: Ball[] = [];
-  const found = new Set<HTMLElement>(); // every logo knocked loose since the resume opened
   const held = new Map<number, Ball>(); // by pointer, so every finger can hold one
   let home = { x: 0, y: 0, r: 0 };
   let end = { x: 0, y: 0, vx: 0, vy: 0 }; // the loose end of the band
@@ -64,7 +65,8 @@ export function slingshot(panel: HTMLDialogElement) {
   let aiming = false; // the arrow points where the button goes, until it hits something
   let landed = false; // touched the floor, or the pile, in this frame
   let returning: Animation; // the button on its way back to the socket
-  let shaken = -Infinity; // when the logos were last shaken
+  let down = UPRIGHT; // which way the logos fall
+  let shaken = { x: 0, y: 0, time: -Infinity }; // the last push from a shake
   let [spilled, flight, calm, still, freeze, frame, last] = [0, 0, 0, 0, 0, 0, 0];
 
   function draw({ el, x, y, r, angle, squash, side }: Ball) {
@@ -100,14 +102,13 @@ export function slingshot(panel: HTMLDialogElement) {
     ball.vy = 0; // no last bounce
     moveButton({ scale: [1, 0.6], opacity: [1, 0] }, 140).onfinish = () => {
       reload();
-      dragged = false;
       moveButton({ scale: [0.4, 1], opacity: [0, 1] }, 260).onfinish = updateNote;
     };
   }
 
   // The handwritten note is rewritten after the first logos, and again after the last one.
   function updateNote() {
-    const next = notes[found.size === tools.length ? 2 : found.size ? 1 : 0];
+    const next = notes[loose.length === tools.length ? 2 : loose.length ? 1 : 0];
     if (!next.hidden) return;
     const pen = next.parentElement;
     pen.animate({ opacity: [1, 0] }, { duration: 140, easing: EASE_OUT }).onfinish = () => {
@@ -135,12 +136,9 @@ export function slingshot(panel: HTMLDialogElement) {
   // The button hit an edge of the screen. `nx, ny` points away from that edge.
   function crash(speed: number, nx: number, ny: number) {
     if (speed < CRASH) return;
-    // New logos first: ones that faded off the text are hidden again, and would keep the rest from coming out.
-    const hidden = tools.filter((tool) => tool.hidden).sort((a, b) => Number(found.has(a)) - Number(found.has(b)));
-    const spill = hidden.slice(0, Math.min(speed > HARD ? 3 : 2, SPILL - spilled));
+    const spill = tools.filter((tool) => tool.hidden).slice(0, Math.min(speed > HARD ? 3 : 2, SPILL - spilled));
     spilled += spill.length;
     for (const el of spill) {
-      found.add(el);
       const angle = Math.atan2(ny, nx) + (Math.random() - 0.5) * 2.2;
       const kick = clamp(speed * 0.5, 260, 800) * (0.6 + Math.random() * 0.6);
       el.hidden = false;
@@ -182,12 +180,12 @@ export function slingshot(panel: HTMLDialogElement) {
     item.x += nx * depth;
     item.y += ny * depth;
     if (speed <= 0) return;
-    const bounce = speed < 60 ? 0 : BOUNCE;
+    const bounce = speed < 60 ? 0 : item.bounce;
     item.vx += nx * speed * (1 + bounce);
     item.vy += ny * speed * (1 + bounce);
     flatten(item, speed, nx, ny);
     // Not from a shaken pile: every logo in it hits the edge at once.
-    if (speed > HARD && (item === ball || performance.now() - shaken > 400)) sparks(item.x - nx * item.r, item.y - ny * item.r, nx, ny, speed);
+    if (speed > HARD && (item === ball || performance.now() - shaken.time > 400)) sparks(item.x - nx * item.r, item.y - ny * item.r, nx, ny, speed);
     if (item !== ball) return;
     aiming = false;
     landed ||= ny < 0;
@@ -237,16 +235,27 @@ export function slingshot(panel: HTMLDialogElement) {
       item.squashSpeed += (-2400 * item.squash - 34 * item.squashSpeed) * dt;
       item.squash += item.squashSpeed * dt;
       if (item.held) continue;
-      item.vy += GRAVITY * dt;
+      const fall = item === ball ? UPRIGHT : down;
+      item.vx += GRAVITY * item.weight * fall.x * dt;
+      item.vy += GRAVITY * item.weight * fall.y * dt;
       item.x += item.vx * dt;
       item.y += item.vy * dt;
-      if (item !== ball || !aiming) item.angle += clamp(item.vx / item.r, -TOP_SPIN, TOP_SPIN) * dt;
-      hitEdge(item, item.r - item.x, 1, 0);
-      hitEdge(item, item.x - innerWidth + item.r, -1, 0);
-      hitEdge(item, item.r - item.y, 0, 1);
-      const depth = item.y - innerHeight + item.r;
-      hitEdge(item, depth, 0, -1);
-      if (depth > 0) item.vx *= Math.exp(-2.5 * dt);
+      // Rolls along whichever edge it falls to.
+      const roll = (item.vx * fall.y - item.vy * fall.x) / Math.hypot(fall.x, fall.y);
+      if (item !== ball || !aiming) item.angle += clamp(roll / item.r, -TOP_SPIN, TOP_SPIN) * dt;
+      const edges = [
+        [item.r - item.x, 1, 0],
+        [item.x - innerWidth + item.r, -1, 0],
+        [item.r - item.y, 0, 1],
+        [item.y - innerHeight + item.r, 0, -1],
+      ];
+      for (const [depth, nx, ny] of edges) {
+        hitEdge(item, depth, nx, ny);
+        // Slows down on the edge it lies on.
+        if (depth <= 0 || fall.x * nx + fall.y * ny > -0.2) continue;
+        if (nx) item.vy *= Math.exp(-item.grip * dt);
+        else item.vx *= Math.exp(-item.grip * dt);
+      }
     }
     free.forEach((a, i) => free.slice(i + 1).forEach((b) => collide(a, b)));
 
@@ -302,10 +311,6 @@ export function slingshot(panel: HTMLDialogElement) {
     const busy = state !== "ready" || springing || held.size || loose.some((item) => speedOf(item) > 14);
     still = busy ? 0 : still + dt;
     frame = still < 0.3 ? requestAnimationFrame(tick) : 0;
-    if (frame) return;
-    // The pile stays, except for logos that cover the text.
-    const textEnd = content.getBoundingClientRect().bottom;
-    for (const { el, y, r } of loose) el.classList.toggle("fading", y - r < textEnd);
   }
 
   function wake() {
@@ -319,7 +324,6 @@ export function slingshot(panel: HTMLDialogElement) {
   function grab(item: Ball, { pointerId, clientX, clientY }: PointerEvent) {
     if (item.held) return;
     item.el.setPointerCapture(pointerId);
-    item.el.classList.remove("fading");
     item.el.classList.add("held");
     held.set(pointerId, item);
     const { x, y } = item;
@@ -400,21 +404,52 @@ export function slingshot(panel: HTMLDialogElement) {
     }
   }
 
-  // Only the loose logos. The button and anything in a hand stay as they are.
-  const shaking = shake((vx, vy) => {
+  // Every logo takes a shake its own way, or the pile would move as one block.
+  function shuffle(item: Ball) {
+    item.gain = 0.5 + Math.random();
+    item.turn = (Math.random() - 0.5) * 1.4;
+    item.lift = Math.random() * 0.4;
+    item.bounce = 0.3 + Math.random() * 0.4;
+    item.grip = 1 + Math.random() * 3;
+    item.weight = 0.75 + Math.random() * 0.5;
+  }
+
+  // These only move the loose logos. The button and anything in a hand stay as they are.
+  function push(x: number, y: number) {
     if (reducedMotion.matches) return;
+    const time = performance.now();
+    // A new swing, not more of the last one.
+    const swing = x * shaken.x + y * shaken.y < 0 || time - shaken.time > 300;
+    shaken = { x, y, time };
     for (const item of loose) {
       if (item.held) continue;
-      item.vx += vx;
-      item.vy += vy;
+      if (swing) shuffle(item);
+      const cos = Math.cos(item.turn) * item.gain;
+      const sin = Math.sin(item.turn) * item.gain;
+      const lift = Math.hypot(x, y) * item.lift; // hops off the edge it lies on
+      item.vx += x * cos - y * sin - down.x * lift;
+      item.vy += x * sin + y * cos - down.y * lift;
       const slowDown = Math.min(1, TOP_SPEED / speedOf(item));
       item.vx *= slowDown;
       item.vy *= slowDown;
-      item.el.classList.remove("fading");
-      shaken = performance.now();
       wake();
     }
-  });
+  }
+
+  function lean(x: number, y: number) {
+    const change = Math.hypot(x - down.x, y - down.y);
+    if (reducedMotion.matches || change < 0.06) return; // a hand is never quite still
+    down = { x, y };
+    for (const item of loose) {
+      if (item.held) continue;
+      shuffle(item);
+      item.vx += (Math.random() - 0.5) * 300 * change;
+      item.vy += (Math.random() - 0.5) * 300 * change;
+      wake();
+    }
+  }
+
+  const shaking = shake(push, lean);
   pit.addEventListener("touchend", shaking.ask);
 
   panel.addEventListener("pointerdown", (event) => {
@@ -456,18 +491,13 @@ export function slingshot(panel: HTMLDialogElement) {
   // The system took the touch away, for a gesture of its own. Only letting go shoots.
   button.addEventListener("pointercancel", () => state === "pulled" && slideBack());
 
-  // Letting go after a pull isn't a click.
-  button.addEventListener("click", (event) => dragged && event.detail && event.preventDefault());
-  addEventListener("resize", () => loose.length && wake());
-
-  pit.addEventListener("transitionend", ({ target, propertyName }: TransitionEvent) => {
-    const el = target as HTMLElement;
-    if (propertyName !== "opacity" || !el.classList.contains("fading")) return;
-    el.hidden = true;
-    el.classList.remove("fading");
-    loose = loose.filter((item) => item.el !== el);
-    wake(); // others may have rested on it
+  button.addEventListener("click", (event) => {
+    // Without its icon the button doesn't download, not even with Enter: while it's out, or still fading back in.
+    const empty = state !== "ready" || Number(getComputedStyle(button).opacity) < 0.5;
+    // Letting go after a pull isn't a click.
+    if (empty || (dragged && event.detail)) event.preventDefault();
   });
+  addEventListener("resize", () => loose.length && wake());
 
   panel.addEventListener("close", async () => {
     for (const [id, item] of held) item.el.releasePointerCapture(id);
@@ -484,11 +514,11 @@ export function slingshot(panel: HTMLDialogElement) {
     reload();
     band.removeAttribute("d");
     loose = [];
-    found.clear();
+    down = UPRIGHT;
     notes.forEach((note, i) => (note.hidden = i > 0));
     for (const tool of tools) {
       tool.hidden = true;
-      tool.classList.remove("fading", "held");
+      tool.classList.remove("held");
     }
   });
 }
