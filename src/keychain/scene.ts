@@ -1,0 +1,439 @@
+// Draws the keychain. The light is a photographer's tent, written as maths: bright cards on both sides
+// and above, with a dark gap in the middle that gives round steel its black line.
+import { Camera, Geometry, Mesh, Program, Renderer, Texture, Transform } from "ogl";
+import { charms, clasp, ring } from "./charms";
+import type { Shape } from "./parts";
+import { add, type Body, cross, dot, length, type Quat, scale, sub, turn, type Vec, type World } from "./physics";
+
+const DISTANCE = 70; // from the camera to the page
+const SPARKS = 48;
+const FACE = { y: -3.7, size: 8.3 }; // where the picture sits on its charm, as in models/keychain.py
+
+const vertex = `#version 300 es
+in vec3 position, normal;
+in vec2 surface;
+uniform mat4 modelMatrix, viewMatrix, projectionMatrix;
+uniform vec2 bend;
+out vec3 world, facing, local;
+out float shade;
+flat out int material;
+void main() {
+  vec3 p = position;
+  float down = max(0., -p.y - 1.6) / 8.5; // only the strap bends
+  p.xz += bend * down * down;
+  local = position;
+  world = (modelMatrix * vec4(p, 1.)).xyz;
+  facing = mat3(modelMatrix) * normal;
+  shade = surface.x;
+  material = int(surface.y + .5);
+  gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
+}`;
+
+const fragment = `#version 300 es
+precision highp float;
+in vec3 world, facing, local;
+in float shade;
+flat in int material;
+uniform vec3 cameraPosition;
+uniform vec4 balls[BALLS]; // rough shapes of the charms, which shade each other
+uniform float owner[BALLS];
+uniform float self;
+uniform sampler2D picture;
+out vec4 color;
+
+// Color and roughness, in the order of MATERIALS in models/keychain.py. The first three are steel.
+const int POLISHED = 0, SATIN = 1, BRUSHED = 2, CREAM = 3, KRAFT = 4, WEBBING = 5, PRINT = 6, CORD = 7, PICTURE = 8;
+const vec4 look[9] = vec4[](
+  vec4(.62, .595, .57, .15), vec4(.62, .595, .57, .26), vec4(.62, .595, .57, .30),
+  vec4(.84, .77, .67, .42), vec4(.50, .28, .13, .8), vec4(.018, .018, .020, .85), vec4(.88, .88, .87, .6), vec4(.72, .03, .015, .55),
+  vec4(1., 1., 1., .34)
+);
+
+float card(float at, float middle, float wide, float soft) {
+  return smoothstep(-soft, soft, wide - abs(at - middle));
+}
+
+float light(vec3 d, float rough) {
+  float soft = .035 + rough * .75;
+  float side = atan(d.x, d.z);
+  float level = 1. - smoothstep(.75 - soft, .75 + soft, abs(d.y));
+  float walls = card(side, -.62, .42, soft) * 1.25 + card(side, .66, .44, soft) * .98;
+  walls += card(side, -1.75, .34, soft) * .55 + card(side, 1.75, .30, soft) * .45;
+  float sky = smoothstep(.62 - soft, .62 + soft, d.y) * 1.7;
+  return .16 + .10 * d.y + walls * level + sky;
+}
+
+float glow(vec3 n) { // the same tent, blurred completely
+  return .62 + .34 * n.y + .22 * n.z - .10 * n.x;
+}
+
+float grain(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3. - 2. * f);
+  vec4 h = fract(sin(vec4(dot(i, vec2(12.99, 78.23)), dot(i + vec2(1, 0), vec2(12.99, 78.23)), dot(i + vec2(0, 1), vec2(12.99, 78.23)), dot(i + vec2(1, 1), vec2(12.99, 78.23)))) * 43758.5);
+  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
+
+vec3 tone(vec3 c) { // Khronos PBR Neutral: keeps colors true
+  float x = min(c.r, min(c.g, c.b));
+  c -= x < .08 ? x - 6.25 * x * x : .04;
+  float peak = max(c.r, max(c.g, c.b));
+  if (peak < .76) return c;
+  float squeezed = 1. - .0576 / (peak + .24 - .76);
+  c *= squeezed / peak;
+  return mix(vec3(squeezed), c, 1. / (.15 * (peak - squeezed) + 1.));
+}
+
+void main() {
+  vec3 n = normalize(facing);
+  vec3 eye = normalize(cameraPosition - world);
+  vec3 base = look[material].rgb;
+  float rough = look[material].a;
+  float open = shade;
+  float fine = 1. - smoothstep(.02, .06, fwidth(local.y)); // no fine patterns where they would flicker
+
+  if (material == BRUSHED) { // brushed steel
+    float line = grain(vec2(local.x * 1.3, local.y * 34.)) + grain(vec2(local.x * 2.1, local.y * 71.)) - 1.;
+    n = normalize(n + vec3(0., line * .035, 0.) * (.35 + .65 * fine));
+    base *= 1. + line * .06;
+  } else if (material == WEBBING) { // woven strap
+    vec2 thread = vec2(local.x * 11., local.y * 11.);
+    float weave = sin(thread.x * 6.283) * .5 + sin(thread.y * 6.283 + step(.5, fract(thread.x * .5)) * 3.1416) * .5;
+    float edge = smoothstep(1., 1.04, abs(local.x)) - smoothstep(1.06, 1.10, abs(local.x));
+    base *= 1. + weave * .8 * fine + edge * .8;
+  } else if (material == KRAFT) { // cardboard sleeve
+    base *= .93 + .14 * grain(local.xy * vec2(9., 26.));
+  } else if (material == PICTURE) {
+    vec2 at = (local.xy - vec2(0., FACE_Y)) / FACE_SIZE + .5;
+    base = pow(texture(picture, vec2(at.x, 1. - at.y)).rgb, vec3(2.2));
+    base = mix(vec3(.045, .04, .04), base, smoothstep(-.75, -.45, local.z)); // a plain dark back
+  }
+
+  // Charms close by block some of the light.
+  float near = 1.;
+  for (int i = 0; i < BALLS; i++) {
+    if (owner[i] == self) continue;
+    vec3 to = balls[i].xyz - world;
+    float far = length(to);
+    float r = balls[i].w;
+    float hidden = clamp(dot(n, to / far) * .5 + .5, 0., 1.) * min(1., r * r / (far * far));
+    near *= 1. - hidden * .8;
+  }
+  open *= near;
+
+  vec3 bounce = reflect(-eye, n);
+  float edge = pow(1. - max(dot(n, eye), 0.), 5.);
+  float mirrored = light(bounce, rough);
+  vec3 c;
+  if (material <= BRUSHED) {
+    c = mirrored * mix(base, vec3(1.), edge * .6) * mix(.35, 1., open) * mix(1., open, .5);
+  } else if (material == PICTURE) { // it was drawn with its own light, so this only adds a little
+    c = base * mix(.35, 1., open) * mix(1., glow(n) / .84, .7) + mirrored * (.018 + .3 * edge) * open;
+  } else {
+    c = base * glow(n) * mix(.25, 1.08, open) + mirrored * (.04 + .5 * edge * (1. - rough)) * open;
+  }
+  if (material != PICTURE) c = tone(c);
+  color = vec4(pow(c, vec3(1. / 2.2)), 1.);
+}`;
+
+// The charms' soft shadow on the page behind them.
+const shadowFragment = `#version 300 es
+precision highp float;
+in vec3 world;
+uniform vec4 balls[BALLS];
+uniform float strength;
+out vec4 color;
+void main() {
+  float lit = 1.;
+  for (int i = 0; i < BALLS; i++) {
+    vec2 d = (world.xy - balls[i].xy - vec2(.35, -.9)) / (balls[i].w + 1.1);
+    lit *= 1. - .34 * exp(-dot(d, d) * 1.7);
+  }
+  float dither = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5) / 255.;
+  color = vec4(0., 0., 0., (1. - lit) * strength + dither - .5 / 255.);
+}`;
+const shadowVertex = `#version 300 es
+in vec3 position;
+uniform mat4 modelMatrix, viewMatrix, projectionMatrix;
+out vec3 world;
+void main() {
+  world = (modelMatrix * vec4(position, 1.)).xyz;
+  gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
+}`;
+
+const sparkVertex = `#version 300 es
+in vec3 position;
+in vec4 tint;
+uniform mat4 viewMatrix, projectionMatrix;
+out vec4 glow;
+void main() {
+  glow = tint;
+  gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.);
+}`;
+const sparkFragment = `#version 300 es
+precision mediump float;
+in vec4 glow;
+out vec4 color;
+void main() { color = glow; }`;
+
+type Spark = { at: Vec; speed: Vec; age: number; life: number };
+
+export class Scene {
+  private renderer: Renderer;
+  private camera: Camera;
+  private root = new Transform();
+  private places: (() => void)[] = []; // put every part where the physics says
+  private geometry: Record<string, Geometry> = {};
+  private program: Program;
+  private shadow: Program;
+  private outline: { body: Body; at: Vec; r: number; owner: number }[] = [];
+  private sparks: Spark[] = [];
+  private sparkMesh: Mesh;
+  private bend: Vec = [0, 0, 0];
+  private world: World;
+  unit = 1; // CSS pixels per unit
+
+  constructor(canvas: HTMLCanvasElement, world: World, shapes: Record<string, Shape>, picture: ImageBitmap) {
+    this.world = world;
+    this.renderer = new Renderer({ canvas, alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: "low-power" });
+    const { gl } = this.renderer;
+    gl.clearColor(0, 0, 0, 0);
+    this.camera = new Camera(gl, { near: 40, far: 110 });
+
+    charms.forEach(({ body }, owner) => {
+      for (const { at, r } of simplify(body)) this.outline.push({ body, at, r, owner });
+    });
+    const define = (source: string) =>
+      source
+        .replaceAll("BALLS", `${this.outline.length}`)
+        .replaceAll("FACE_Y", FACE.y.toFixed(3))
+        .replaceAll("FACE_SIZE", FACE.size.toFixed(3));
+    const balls = { value: this.outline.map(() => [0, 0, 0, 1]) };
+    this.program = new Program(gl, {
+      vertex,
+      fragment: define(fragment),
+      cullFace: false as any,
+      uniforms: {
+        balls,
+        owner: { value: this.outline.map((ball) => ball.owner) },
+        self: { value: -1 },
+        bend: { value: [0, 0] },
+        picture: { value: new Texture(gl, { image: picture as any, flipY: false, premultiplyAlpha: false, anisotropy: 4 }) },
+      },
+    });
+    this.shadow = new Program(gl, { vertex: shadowVertex, fragment: define(shadowFragment), transparent: true, depthTest: false, depthWrite: false, uniforms: { balls, strength: { value: 1 } } });
+
+    const wall = new Mesh(gl, {
+      geometry: new Geometry(gl, { position: { size: 3, data: new Float32Array([-40, -40, -3, 40, -40, -3, -40, 20, -3, 40, 20, -3]) } }),
+      program: this.shadow,
+      mode: gl.TRIANGLE_STRIP,
+      frustumCulled: false,
+    });
+    wall.setParent(this.root);
+
+    for (const [name, { position, normal, surface, index }] of Object.entries(shapes))
+      this.geometry[name] = new Geometry(gl, { position: { size: 3, data: position }, normal: { size: 3, data: normal }, surface: { size: 2, data: surface }, index: { data: index } });
+
+    const solid = (name: string, body: Body, self: number) => this.add(name, self, (mesh) => put(mesh, body.point([0, 0, 0]), body.spin));
+    solid("clasp", clasp, -1);
+    solid("ring", ring, -1);
+    charms.forEach(({ name, body, kind, links }, owner) => {
+      solid(name, body, owner);
+      const line = () => this.line(owner);
+      if (kind === "chain") {
+        for (let i = 0; i < links; i++)
+          this.add("link", -1, (mesh) => {
+            const points = line();
+            const quarter = i % 2 ? 0 : Math.PI / 2;
+            along(mesh, points[i], points[i + 1], quarter + 0.1 * Math.sin(i * 7), 1, body);
+          });
+      } else {
+        // Two strands, from round the ring to the eyelet.
+        const spacing = kind === "beads" ? 0.44 : 0.4;
+        const count = Math.round((links * charms[owner].link) / spacing);
+        const spread = kind === "beads" ? strandsOfBeads : strandsOfCord;
+        for (const side of [-1, 1])
+          for (let i = 0; i < count; i++)
+            this.add(kind === "beads" ? "bead" : "cord", -1, (mesh) => {
+              const points = line();
+              const a = strand(points, i / count, side, spread);
+              const b = strand(points, (i + 1) / count, side, spread);
+              along(mesh, a, b, 0, length(sub(b, a)) / (kind === "beads" ? 0.44 : 0.42), body);
+            });
+        if (kind === "cord")
+          this.add("crimp", -1, (mesh) => {
+            const points = line();
+            along(mesh, curve(points, 0.42), curve(points, 0.7), 0, 1, body);
+          });
+      }
+    });
+
+    this.sparkMesh = new Mesh(gl, {
+      geometry: new Geometry(gl, { position: { size: 3, data: new Float32Array(SPARKS * 18), usage: gl.DYNAMIC_DRAW }, tint: { size: 4, data: new Float32Array(SPARKS * 24), usage: gl.DYNAMIC_DRAW } }),
+      program: new Program(gl, { vertex: sparkVertex, fragment: sparkFragment, transparent: true, depthWrite: false, cullFace: false as any }),
+      frustumCulled: false,
+    });
+    this.sparkMesh.setParent(this.root);
+  }
+
+  private add(name: string, self: number, place: (mesh: Mesh) => void) {
+    const mesh = new Mesh(this.renderer.gl, { geometry: this.geometry[name], program: this.program, frustumCulled: false });
+    mesh.matrixAutoUpdate = false;
+    mesh.setParent(this.root);
+    const bend = [0, 0];
+    mesh.onBeforeRender(() => {
+      this.program.uniforms.self.value = self;
+      this.program.uniforms.bend.value = bend;
+    });
+    this.places.push(() => place(mesh));
+    if (name === "strap") this.strap = bend;
+  }
+  private strap: number[] = [0, 0];
+
+  // The chain's joints, from the ring to the charm.
+  private line(owner: number): Vec[] {
+    const { nodes, from, fromAt, to } = this.world.ropes[owner];
+    return [from.point(fromAt), ...nodes.map((node) => node.at), to.point([0, 0, 0])];
+  }
+
+  // Lines the scene up with the page: `x, y` is the clasp's origin in CSS pixels, `unit` the size of one unit.
+  resize(width: number, height: number, x: number, y: number, unit: number, dark: boolean) {
+    this.unit = unit;
+    // Sharp enough for steel edges, without filling memory on big screens.
+    const density = Math.min(devicePixelRatio, 2, Math.sqrt(3.6e6 / (width * height)));
+    this.renderer.dpr = Math.max(1, density);
+    this.renderer.setSize(width, height);
+    const fov = (2 * Math.atan(height / unit / 2 / DISTANCE) * 180) / Math.PI;
+    this.camera.perspective({ fov, aspect: width / height });
+    this.camera.position.set((width / 2 - x) / unit, (y - height / 2) / unit, DISTANCE);
+    this.shadow.uniforms.strength.value = dark ? 0.55 : 0.5;
+  }
+
+  // From the page to the scene: where a ray through a pixel starts, and its direction.
+  ray(x: number, y: number, width: number, height: number): [Vec, Vec] {
+    const from = [...this.camera.position] as Vec;
+    const to: Vec = [from[0] + (x - width / 2) / this.unit, from[1] - (y - height / 2) / this.unit, 0];
+    const d = sub(to, from);
+    return [from, scale(d, 1 / length(d))];
+  }
+
+  project(p: Vec, width: number, height: number) {
+    const [cx, cy] = this.camera.position;
+    const k = (DISTANCE / (DISTANCE - p[2])) * this.unit;
+    return { x: width / 2 + (p[0] - cx) * k, y: height / 2 - (p[1] - cy) * k, k };
+  }
+
+  spark(at: Vec, normal: Vec, speed: number) {
+    const count = Math.min(9, Math.round(speed / 7));
+    for (let i = 0; i < count && this.sparks.length < SPARKS; i++) {
+      const any = (): number => Math.random() * 2 - 1;
+      const out = add(cross(normal, [any(), any(), any()]), [any() * 0.4, any() * 0.4 + 0.25, 0.5]);
+      this.sparks.push({ at, speed: scale(out, (12 + Math.random() * 26) * Math.min(1.4, speed / 32)), age: 0, life: 0.22 + Math.random() * 0.26 });
+    }
+  }
+
+  get sparking() {
+    return this.sparks.length > 0;
+  }
+
+  draw(seconds: number) {
+    this.outline.forEach(({ body, at, r }, i) => {
+      const p = add(body.at, turn(body.spin, at));
+      this.program.uniforms.balls.value[i] = [...p, r];
+    });
+    // The strap trails behind its clip.
+    const body = charms[4].body;
+    const { spin } = body;
+    const lag = turn([-spin[0], -spin[1], -spin[2], spin[3]], add(scale(body.speed, -0.045), scale(cross(body.turning, turn(spin, [0, -4, 0])), -0.05)));
+    const ease = 1 - Math.exp(-seconds * 9);
+    this.bend = add(this.bend, sub([clamp(lag[0], 0.7), 0, clamp(lag[2], 2.4)], this.bend), ease);
+    this.strap[0] = this.bend[0];
+    this.strap[1] = this.bend[2];
+
+    for (const place of this.places) place();
+    this.drawSparks(seconds);
+    this.renderer.render({ scene: this.root, camera: this.camera, sort: false });
+  }
+
+  private drawSparks(seconds: number) {
+    const { position, tint } = this.sparkMesh.geometry.attributes;
+    position.data.fill(0);
+    tint.data.fill(0);
+    this.sparks = this.sparks.filter((spark) => (spark.age += seconds) < spark.life);
+    this.sparks.forEach((spark, i) => {
+      spark.speed = add(scale(spark.speed, Math.exp(-3 * seconds)), [0, -70 * seconds, 0]);
+      spark.at = add(spark.at, spark.speed, seconds);
+      const left = 1 - spark.age / spark.life;
+      const back = scale(spark.speed, -0.022 * (0.4 + left));
+      const n = Math.hypot(back[0], back[1]) || 1;
+      const side: Vec = [(-back[1] / n) * 0.055 * left, (back[0] / n) * 0.055 * left, 0];
+      const front = add(spark.at, [0, 0, 1.5]);
+      const tail = add(front, back);
+      const corners = [add(front, side), sub(front, side), tail, sub(front, side), tail, tail];
+      corners.forEach((corner, k) => {
+        position.data.set(corner, (i * 6 + k) * 3);
+        const a = left * (k === 2 || k > 3 ? 0 : 1);
+        tint.data.set([a, 0.62 * a, 0.16 * a, a], (i * 6 + k) * 4);
+      });
+    });
+    position.needsUpdate = tint.needsUpdate = true;
+    this.sparkMesh.visible = this.sparks.length > 0;
+  }
+
+  lose() {
+    this.renderer.gl.getExtension("WEBGL_lose_context")?.loseContext();
+  }
+}
+
+const clamp = (value: number, most: number) => Math.max(-most, Math.min(most, value));
+
+// Fewer, bigger balls for shading than for crashes.
+function simplify(body: Body) {
+  if (body.balls.length <= 4) return body.balls;
+  const tall = body.reach > 5;
+  const parts = tall ? [-1.2, -3.2, -5.2, -7.2, -9].map((y) => ({ at: sub([0, y, 0], body.centre), r: 0.95 })) : [{ at: [0, 0, 0] as Vec, r: body.reach * 0.72 }];
+  return parts;
+}
+
+function basis(mesh: Mesh, at: Vec, x: Vec, y: Vec, z: Vec, stretch = 1) {
+  mesh.matrix.set(x[0], x[1], x[2], 0, y[0] * stretch, y[1] * stretch, y[2] * stretch, 0, z[0], z[1], z[2], 0, at[0], at[1], at[2], 1);
+  mesh.worldMatrixNeedsUpdate = true;
+}
+
+function put(mesh: Mesh, at: Vec, spin: Quat) {
+  basis(mesh, at, turn(spin, [1, 0, 0]), turn(spin, [0, 1, 0]), turn(spin, [0, 0, 1]));
+}
+
+// Lays a part between two points, turned by `twist` around that line.
+function along(mesh: Mesh, a: Vec, b: Vec, twist: number, stretch: number, charm: Body) {
+  const line = sub(a, b);
+  const y = scale(line, 1 / (length(line) || 1));
+  let front = add(turn(charm.spin, [0, 0, 1]), [0, 0, 1.2]);
+  front = sub(front, scale(y, dot(front, y)));
+  const z = scale(front, 1 / (length(front) || 1));
+  const x = cross(y, z);
+  const [c, s] = [Math.cos(twist), Math.sin(twist)];
+  basis(mesh, scale(add(a, b), 0.5), add(scale(x, c), z, s), y, add(scale(z, c), x, -s), stretch);
+}
+
+// A smooth curve through the joints, t from 0 to 1.
+function curve(points: Vec[], t: number): Vec {
+  const place = Math.min(0.99999, Math.max(0, t)) * (points.length - 1);
+  const i = Math.floor(place);
+  const f = place - i;
+  const [p0, p1, p2, p3] = [points[Math.max(0, i - 1)], points[i], points[i + 1], points[Math.min(points.length - 1, i + 2)]];
+  return [0, 1, 2].map((k) => 0.5 * (2 * p1[k] + (p2[k] - p0[k]) * f + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * f * f + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * f ** 3)) as Vec;
+}
+
+// How far each strand is from the middle: sideways, and to the front.
+type Spread = (t: number) => [number, number];
+const strandsOfBeads: Spread = (t) => [0.34 * Math.sin(Math.PI * Math.min(1, t * 1.05)) ** 0.7, 0.32 * Math.max(0, 1 - t * 9)];
+const strandsOfCord: Spread = (t) => (t < 0.5 ? [0.13 + 0.16 * Math.sin(t * 2 * Math.PI), 0.36 * Math.max(0, 1 - t * 6)] : [0.13 + 0.1 * Math.sin((t - 0.5) * 2 * Math.PI), 0.2 * Math.max(0, t * 8 - 7)]);
+function strand(points: Vec[], t: number, side: number, spread: Spread): Vec {
+  const [across, front] = spread(t);
+  const a = curve(points, t);
+  const b = curve(points, t + 0.01);
+  const d = sub(b, a);
+  const n = Math.hypot(d[0], d[1]) || 1;
+  return add(a, [(-d[1] / n) * across * side, (d[0] / n) * across * side, front * side]);
+}
