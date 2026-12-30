@@ -405,7 +405,8 @@ export function slingshot(panel: HTMLDialogElement) {
       returning?.cancel();
       aiming = false;
       grab(ball, event);
-    } else if (!reducedMotion.matches) {
+    } else if (!reducedMotion.matches && !button.hasPointerCapture(grip.pointer)) {
+      // Only the first finger holds the button. A second one would make a tap look like a pull.
       grip = { x: event.clientX, y: event.clientY, pointer: event.pointerId };
       button.setPointerCapture(event.pointerId);
     }
