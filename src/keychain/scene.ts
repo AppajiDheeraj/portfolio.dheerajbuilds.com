@@ -2,6 +2,7 @@
 // and above, with a dark gap in the middle that gives round steel its black line.
 import { Camera, Geometry, Mesh, Program, Renderer, Texture, Transform } from "ogl";
 import { charms, clasp, EYE, ring } from "./charms";
+import { PIN } from "./gate";
 import type { Shape } from "./parts";
 import { add, type Body, cross, dot, length, type Quat, scale, sub, turn, unturn, type Vec, type World } from "./physics";
 
@@ -182,6 +183,7 @@ export class Scene {
   private bend: Vec = [0, 0, 0];
   private world: World;
   unit = 1; // CSS pixels per unit
+  gate = 0; // how far the clasp's gate is open, in radians
 
   constructor(canvas: HTMLCanvasElement, world: World, shapes: Record<string, Shape>, picture: ImageBitmap) {
     this.world = world;
@@ -229,6 +231,11 @@ export class Scene {
 
     const solid = (name: string, body: Body, self: number) => this.add(name, self, (mesh) => put(mesh, body.point([0, 0, 0]), body.spin));
     solid("clasp", clasp, -1);
+    this.add("gate", -1, (mesh) => {
+      const [c, s] = [Math.cos(this.gate), Math.sin(this.gate)];
+      const [x, y, z] = [[c, -s, 0], [s, c, 0], [0, 0, 1]].map((axis) => turn(clasp.spin, axis as Vec));
+      basis(mesh, add(add(clasp.point(PIN), x, -PIN[0]), y, -PIN[1]), x, y, z);
+    });
     solid("ring", ring, RING);
     this.add("eye", -1, (mesh) => {
       const [at, top] = [clasp.point(EYE), clasp.point([0, EYE[1] + 1, 0])];

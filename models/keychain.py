@@ -240,22 +240,58 @@ def triangles(obj):
 
 # ---------------------------------------------------------------- parts
 
+# The clasp's arch: its radius, its wire, where the wire is cut for the gate, and the gate's pin.
+ARCH, WIRE, CUT, PIN = 2.135, 0.39, -0.28, -2.08
+
+
+def cut_out(points, thick, mat):
+    """A flat piece with this (x, z) outline, its front towards the viewer."""
+    bm = bmesh.new()
+    face = bm.faces.new([bm.verts.new((x, -thick / 2, z)) for x, z in points])
+    side = bmesh.ops.extrude_face_region(bm, geom=[face])
+    bmesh.ops.translate(bm, vec=(0, thick, 0), verts=[v for v in side["geom"] if isinstance(v, bmesh.types.BMVert)])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bmesh.ops.bevel(bm, geom=bm.edges[:], offset=0.02, segments=2, profile=0.5, affect="EDGES")
+    mesh = bpy.data.meshes.new(mat)
+    bm.to_mesh(mesh)
+    bm.free()
+    return mesh
+
+
 def clasp():
-    r, wire, gate, slope, foot = 2.135, 0.39, -0.28, -0.36, -2.475
+    r, foot = ARCH, -2.475
     # The middle of the arc is the origin. The straight sides go down into the block, which lines up with the bar of the 4s.
-    upper = [(r, 0, foot * (1 - i / 24)) for i in range(24)] + arc(r, 0, pi, 64) + [(-r, 0, gate * i / 4) for i in range(1, 5)]
-    lower = [(-r, 0, gate - 0.035 + (foot - gate) * t) for t in (0, 0.03, 0.06, *(0.1 + 0.06 * i for i in range(16)))]
-    parts = [tube(upper, wire, "polished", 32, slant=(None, -slope)), tube(lower, wire, "polished", 32, slant=(-slope, None))]
+    path = [(r, 0, foot * (1 - i / 24)) for i in range(24)] + arc(r, 0, pi, 64) + [(-r, 0, CUT * i / 4) for i in range(1, 5)]
+    parts = [tube(path, WIRE, "polished", 32, slant=(None, 0))]
     parts.append(box((5.1, 1.36, 1.28), 0.18, "brushed", 4, at=(0, 0, -3.1)))
-    parts += [lathe(collar(wire + 0.05, -2.36, -2.5, 0.03, 2), "satin", 32, at=(x, 0, 0)) for x in (-r, r)]
+    parts += [lathe(collar(WIRE + 0.05, -2.36, -2.5, 0.03, 2), "satin", 32, at=(x, 0, 0)) for x in (-r, r)]
     parts.append(lathe(collar(0.74, -3.7, -3.98, 0.08), "satin"))
     parts.append(lathe([(0.56, -3.9), (0.56, -4.1)], "satin", 32))
-    # The left side is a gate: it turns on a pin at the bottom, and a thumb pushes the ridged pad.
-    front = Euler((pi / 2, 0, 0))
-    parts.append(lathe(collar(0.17, 0.44, -0.44, 0.05, 3), "polished", 28, at=(-r, 0, -2.08), turn=front))
-    parts.append(box((0.5, 0.34, 0.98), 0.1, "satin", 3, at=(-r, -0.36, -1.12)))
-    parts += [box((0.42, 0.1, 0.1), 0.04, "polished", 2, at=(-r, -0.54, -1.12 + z)) for z in (-0.24, 0, 0.24)]
+    # The nose ends in a flat hook, which goes into the gate and holds its small pin.
+    hook = [(-0.25, 0.1), (0.25, 0.1), (0.25, -0.12)] + [(0.05 + 0.11 * cos(a), -0.23 + 0.11 * sin(a)) for a in (pi / 2 + pi * i / 8 for i in range(9))] + [(0.25, -0.34), (0.25, -0.42), (0.17, -0.5), (-0.17, -0.5), (-0.25, -0.42)]
+    parts.append(add(cut_out(hook, 0.15, "satin"), "satin", at=(-r, 0, CUT)))
+    # The gate turns on a flat blade.
+    parts.append(tube([(-r, 0, PIN - 0.05), (-r, 0, foot)], WIRE, "satin", 32, flat=0.6))
     return parts
+
+
+def gate():
+    # The clasp's left side. It is slit at the top for the nose, round at the pin, and grooved where a thumb pushes.
+    top, groove = CUT - 0.045, 0.03
+    profile = [(0, top), (0.2, top)] + [(WIRE - 0.05 + 0.05 * sin(a), top - 0.05 + 0.05 * cos(a)) for a in (pi / 8 * i for i in range(5))]
+    for k in range(4):
+        z = -1.08 - 0.13 * k
+        profile += [(WIRE - groove * sin(pi * i / 6), z - 0.075 * i / 6) for i in range(7)]
+    profile += [(WIRE * cos(a), PIN - WIRE * sin(a)) for a in (pi / 2 * i / 12 for i in range(13))]
+    profile[-1] = (0, PIN - WIRE)
+    body = lathe(profile, "polished", 48, at=(-ARCH, 0, 0))
+    modify(body, "WELD", merge_threshold=1e-4)
+    slit = add(cut_out([(-0.6, top + 0.2), (0.6, top + 0.2), (0.6, top - 0.6), (-0.6, top - 0.6)], 0.2, "satin"), "satin", at=(-ARCH, 0, 0))
+    modify(body, "BOOLEAN", object=slit, operation="DIFFERENCE", solver="EXACT")
+    bpy.data.objects.remove(slit)
+    rivets = [ball((r, 0.4 * r, r), "satin", 24, at=(-ARCH, y * (WIRE - 0.01), z)) for r, z in ((0.15, PIN), (0.075, CUT - 0.23)) for y in (-1, 1)]
+    catch = lathe([(0.07, WIRE - 0.05), (0.07, 0.05 - WIRE)], "satin", 12, at=(-ARCH, 0, CUT - 0.23), turn=Euler((pi / 2, 0, 0)))
+    return [body, catch, *rivets]
 
 
 def eye():
@@ -550,7 +586,7 @@ def shade(mesh, normals, tree, rays=72, reach=3.2):
     return seen
 
 
-PARTS = {"clasp": clasp, "eye": eye, "ring": ring, "hoop": hoop, "link": link, "fine": fine, "finehoop": finehoop, "bead": bead, "cord": cord, "crimp": crimp, "github": github, "x": x, "cup": cup, "strap": strap, "face": face}
+PARTS = {"clasp": clasp, "gate": gate, "eye": eye, "ring": ring, "hoop": hoop, "link": link, "fine": fine, "finehoop": finehoop, "bead": bead, "cord": cord, "crimp": crimp, "github": github, "x": x, "cup": cup, "strap": strap, "face": face}
 names = list(MATERIALS)
 header, streams, column = [], {k: [] for k in ("position", "shade", "material", "index")}, 0
 for part, build in PARTS.items():

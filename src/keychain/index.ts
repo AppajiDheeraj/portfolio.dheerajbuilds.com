@@ -1,6 +1,7 @@
 // Brings the keychain to life: loads it, runs the physics while something moves, and lets you
 // pick the charms up. A quick click on a charm opens its link; holding or dragging it never does.
 import { charms, clasp, hang, ring } from "./charms";
+import { Gate, PIN } from "./gate";
 import { loadParts } from "./parts";
 import { hit } from "./pick";
 import { add, type Body, dot, length, scale, sub, turn, unturn, type Vec } from "./physics";
@@ -12,6 +13,7 @@ const area = canvas.parentElement!;
 const slot = stage.querySelector<HTMLElement>("[data-slot]")!; // the space the clasp fills, between the 4s
 const links = new Map([...document.querySelectorAll<HTMLElement>("[data-charm]")].map((link) => [link.dataset.charm!, link]));
 const page = document.querySelector("main")!; // its data-keychain tells the styles what to show
+const SNAP = 0.12; // how much the clasp shakes when its gate falls shut
 const FRONT = 3.5; // how close a held charm comes, to pass in front of the others
 type Spot = { clientX: number; clientY: number };
 const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -28,6 +30,7 @@ async function start() {
   const world = hang();
   if (!calm) for (const body of world.bodies) body.speed = [9, 0, 0]; // a gentle swing says it's real
   const scene = new Scene(canvas, world, shapes, picture);
+  const gate = new Gate();
   let width = 0, height = 0, left = 0, frame = 0, last = 0;
 
   // The clasp's loop is as tall as the 4s, so everything is measured against the slot.
@@ -49,12 +52,16 @@ async function start() {
   const draw = (now: number) => {
     const seconds = Math.min(0.033, (now - last) / 1000);
     last = now;
-    if (!calm) world.run(seconds);
+    if (!calm) {
+      clasp.turning[2] += gate.run(seconds) * SNAP; // you feel it close
+      world.run(seconds);
+    }
+    scene.gate = gate.angle;
     hover();
     scene.draw(seconds);
     labels();
     // Nothing is drawn while nothing moves.
-    frame = !calm && world.still < 0.5 ? requestAnimationFrame(draw) : 0;
+    frame = !calm && (world.still < 0.5 || gate.moving) ? requestAnimationFrame(draw) : 0;
   };
   const wake = () => {
     if (frame) return;
@@ -97,6 +104,12 @@ async function start() {
       }
     return best;
   };
+  // Is it the gate? It is thin, so a little beside it counts too.
+  const onGate = ({ body, at }: { body: Body; at: Vec }) => {
+    if (calm || body !== clasp) return false;
+    const [x, y] = sub(unturn(clasp.spin, sub(at, clasp.at)), sub(PIN, clasp.centre));
+    return Math.abs(x) < 1 && y > -0.4 && y < 2;
+  };
   const linkOf = (body?: Body) => links.get(charms.find((charm) => charm.body === body)?.name ?? "");
 
   // Keeps each link's name and focus ring on its charm.
@@ -117,6 +130,7 @@ async function start() {
   const hover = () => {
     if (hand) return;
     const over = mouse && pick(mouse);
+    stage.toggleAttribute("data-press", !!over && onGate(over));
     stage.toggleAttribute("data-over", !!over && (!calm || !!linkOf(over.body)));
   };
 
@@ -130,8 +144,13 @@ async function start() {
     world.held.along = along;
   };
 
-  type Hand = { spot: Spot; id: number; since: number; x: number; y: number; moved: boolean; depth: number; body: Body; path: { time: number; at: Vec }[] };
+  type Hand = { spot: Spot; id: number; since: number; x: number; y: number; moved: boolean; depth: number; body: Body; at: Vec; path: { time: number; at: Vec }[] };
   let hand: Hand | undefined;
+  const hold = () => {
+    const { body, at, spot } = hand;
+    world.held = { body, on: unturn(body.spin, sub(at, body.at)), at, to: at, along: rayTo(spot)[1] };
+    stage.dataset.holding = "";
+  };
   stage.addEventListener("pointerdown", (event) => {
     if (hand || event.button !== 0) return;
     const found = pick(event);
@@ -140,10 +159,10 @@ async function start() {
     stage.setPointerCapture(event.pointerId);
     const { body, at } = found;
     (document.activeElement as HTMLElement)?.blur(); // the keyboard's label would stay on another charm
-    hand = { spot: event, id: event.pointerId, since: event.timeStamp, x: event.clientX, y: event.clientY, moved: false, depth: at[2], body, path: [] };
+    hand = { spot: event, id: event.pointerId, since: event.timeStamp, x: event.clientX, y: event.clientY, moved: false, depth: at[2], body, at, path: [] };
     if (calm) return;
-    world.held = { body, on: unturn(body.spin, sub(at, body.at)), at, to: at, along: rayTo(event)[1] };
-    stage.dataset.holding = "";
+    if (onGate(found)) gate.press();
+    else hold();
     wake();
   });
   stage.addEventListener("pointermove", (event) => {
@@ -156,7 +175,12 @@ async function start() {
     if (event.pointerId !== hand.id) return;
     const far = Math.hypot(event.clientX - hand.x, event.clientY - hand.y);
     if (far > (event.pointerType === "touch" ? 9 : 5)) hand.moved = true; // no longer a click
-    if (!world.held) return;
+    if (calm) return;
+    if (!world.held) {
+      if (!hand.moved) return;
+      gate.release(); // not a press after all: this swings the clasp
+      hold();
+    }
     hand.spot = event;
     aim();
     hand.path.push({ time: event.timeStamp, at: world.held.to });
@@ -167,6 +191,8 @@ async function start() {
     if (event.pointerId !== hand?.id) return;
     const { moved, since, body, path } = hand;
     hand = undefined;
+    gate.release();
+    wake();
     delete stage.dataset.holding;
     mouse = event.pointerType === "touch" ? undefined : event;
     if (world.held) {
@@ -195,6 +221,7 @@ async function start() {
     calm = lessMotion.matches;
     delete stage.dataset.holding;
     hand = undefined;
+    gate.shut();
     world.settle();
     wake();
   });
