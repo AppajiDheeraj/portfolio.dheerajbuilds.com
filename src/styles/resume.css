@@ -193,21 +193,6 @@ html:has(#resume-panel[open]) {
   }
 }
 
-@keyframes pen-write {
-  from {
-    clip-path: inset(-6px 100% -6px 0);
-  }
-  to {
-    clip-path: inset(-6px -8px -6px 0);
-  }
-}
-
-@keyframes pen-draw {
-  from {
-    stroke-dashoffset: 1.2;
-  }
-}
-
 /* The ring behind the button. It only shows once the button is pulled out, so the slingshot stays a surprise. */
 .socket {
   display: grid;
@@ -448,7 +433,7 @@ html:has(#resume-panel[open]) {
   }
 }
 
-.stack {
+.tools {
   display: grid;
   gap: 14px;
 
@@ -492,7 +477,7 @@ html:has(#resume-panel[open]) {
   }
 
   /* The four lines run together, so no tool is left alone on a line. */
-  .stack {
+  .tools {
     display: flex;
     flex-wrap: wrap;
     gap: 12px 16px;

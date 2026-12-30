@@ -46,7 +46,7 @@ export async function bookSlot(start: string, { name, email, notes }: Record<str
   const body = await response?.json().catch(() => null);
   const message = body?.error?.message ?? "";
   if (/email/i.test(message)) throw new Error("That email doesn’t look right.");
-  if (/already|available/i.test(message)) throw new Error("That time was just taken. Pick another.");
+  if (/already|available/i.test(message)) throw new Error("That time was just taken. Pick another.", { cause: "taken" });
   throw new Error("Couldn’t book that slot.");
 }
 

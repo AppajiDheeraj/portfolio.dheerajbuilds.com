@@ -139,6 +139,7 @@ const assistants = [
   const copy = document.getElementById("ask-copy");
   const label = copy.querySelector("span");
   const defaultLabel = label.textContent;
+  let resetTimer;
 
   card.addEventListener("beforetoggle", () => card.classList.add("opened"), { once: true });
 
@@ -150,7 +151,8 @@ const assistants = [
     } catch {
       label.textContent = "Browser blocked copying";
     }
-    setTimeout(() => {
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(() => {
       delete copy.dataset.copied;
       label.textContent = defaultLabel;
     }, 1600);

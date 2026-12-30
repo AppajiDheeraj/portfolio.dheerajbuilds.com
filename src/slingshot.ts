@@ -295,7 +295,7 @@ export function slingshot(panel: HTMLDialogElement) {
   }
 
   function tick(now: number) {
-    const dt = Math.min(0.033, (now - last) / 1000) || 0.001;
+    const dt = clamp((now - last) / 1000, 0.001, 0.033);
     last = now;
     freeze -= dt;
     landed = false;

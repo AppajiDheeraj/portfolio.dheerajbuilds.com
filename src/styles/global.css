@@ -164,3 +164,19 @@
     scale: none !important;
   }
 }
+
+/* Handwriting: the note by the portrait and the one in the resume. */
+@keyframes pen-write {
+  from {
+    clip-path: inset(-6px 100% -6px 0);
+  }
+  to {
+    clip-path: inset(-6px -8px -6px 0);
+  }
+}
+
+@keyframes pen-draw {
+  from {
+    stroke-dashoffset: 1.2;
+  }
+}
