@@ -44,8 +44,8 @@ out vec4 color;
 // Color and roughness, in the order of MATERIALS in models/keychain.py. The first three are steel.
 const int POLISHED = 0, SATIN = 1, BRUSHED = 2, CREAM = 3, KRAFT = 4, WEBBING = 5, PRINT = 6, CORD = 7, PICTURE = 8;
 const vec4 look[9] = vec4[](
-  vec4(.62, .595, .57, .15), vec4(.62, .595, .57, .26), vec4(.62, .595, .57, .30),
-  vec4(.84, .77, .67, .42), vec4(.50, .28, .13, .8), vec4(.018, .018, .020, .85), vec4(.88, .88, .87, .6), vec4(.72, .03, .015, .55),
+  vec4(.62, .597, .575, .13), vec4(.66, .637, .615, .26), vec4(.70, .675, .65, .48),
+  vec4(.84, .77, .67, .42), vec4(.50, .28, .13, .8), vec4(.024, .024, .026, .85), vec4(.88, .88, .87, .6), vec4(.72, .03, .015, .55),
   vec4(1., 1., 1., .34)
 );
 
@@ -57,8 +57,7 @@ float light(vec3 d, float rough) {
   float soft = .035 + rough * .75;
   float side = atan(d.x, d.z);
   float level = 1. - smoothstep(.75 - soft, .75 + soft, abs(d.y));
-  float walls = card(side, -.62, .42, soft) * 1.25 + card(side, .66, .44, soft) * .98;
-  walls += card(side, -1.75, .34, soft) * .55 + card(side, 1.75, .30, soft) * .45;
+  float walls = card(side, -.86, .64, soft) * mix(1.25, .75, smoothstep(.5, 1.5, -side)) + card(side, .92, .66, soft) * mix(.98, .55, smoothstep(.5, 1.6, side));
   float sky = smoothstep(.62 - soft, .62 + soft, d.y) * 1.7;
   return .16 + .10 * d.y + walls * level + sky;
 }
@@ -126,12 +125,13 @@ void main() {
   float mirrored = light(bounce, rough);
   vec3 c;
   if (material <= BRUSHED) {
-    c = mirrored * mix(base, vec3(1.), edge * .6) * mix(.35, 1., open) * mix(1., open, .5);
+    c = mirrored * mix(base, vec3(1.), edge * .5) * mix(.3, 1., open);
   } else if (material == PICTURE) { // it was drawn with its own light, so this only adds a little
     c = base * mix(.35, 1., open) * mix(1., glow(n) / .84, .7) + mirrored * (.018 + .3 * edge) * open;
   } else {
-    c = base * glow(n) * mix(.25, 1.08, open) + mirrored * (.04 + .5 * edge * (1. - rough)) * open;
+    c = base * glow(n) * mix(.38, 1.08, open) + mirrored * (.04 + .5 * edge * (1. - rough)) * open;
   }
+  if (material == WEBBING) c += .10 * pow(1. - max(dot(n, eye), 0.), 2.) * open; // fibers catch light at the edges
   if (material != PICTURE) c = tone(c);
   color = vec4(pow(c, vec3(1. / 2.2)), 1.);
 }`;
@@ -300,7 +300,7 @@ export class Scene {
   resize(width: number, height: number, x: number, y: number, unit: number, dark: boolean) {
     this.unit = unit;
     // Sharp enough for steel edges, without filling memory on big screens.
-    const density = Math.min(devicePixelRatio, 2, Math.sqrt(3.6e6 / (width * height)));
+    const density = Math.min(devicePixelRatio, 2, Math.sqrt(4.4e6 / (width * height)));
     this.renderer.dpr = Math.max(1, density);
     this.renderer.setSize(width, height);
     const fov = (2 * Math.atan(height / unit / 2 / DISTANCE) * 180) / Math.PI;

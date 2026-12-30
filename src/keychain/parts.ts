@@ -26,7 +26,7 @@ export async function loadParts(url: string) {
   };
   const positions = stream((part) => part.vertices * 3, 2);
   const indices = stream((part) => part.triangles * 3, 2);
-  const normals = stream((part) => part.vertices * 2, 1);
+  const normals = stream((part) => part.vertices * 2, 2);
   const shades = stream((part) => part.vertices, 1);
   const materials = stream((part) => part.vertices, 1);
 
@@ -37,9 +37,9 @@ export async function loadParts(url: string) {
     const [shade, material] = [shades(vertices), materials(vertices)];
     const shape = { position: new Float32Array(vertices * 3), normal: new Float32Array(vertices * 3), surface: new Float32Array(vertices * 2), index: new Uint16Array(indices(triangles * 3)) };
     for (let i = 0; i < vertices; i++) {
-      for (const k of [0, 1, 2]) shape.position[i * 3 + k] = (xyz[k][i] / 8191) * scale;
+      for (const k of [0, 1, 2]) shape.position[i * 3 + k] = (xyz[k][i] / 4095) * scale;
       // The direction was folded into a square.
-      let [x, y] = [u[i] / 127, v[i] / 127];
+      let [x, y] = [u[i] / 1023, v[i] / 1023];
       const z = 1 - Math.abs(x) - Math.abs(y);
       if (z < 0) [x, y] = [(1 - Math.abs(y)) * (x < 0 ? -1 : 1), (1 - Math.abs(x)) * (y < 0 ? -1 : 1)];
       const n = Math.hypot(x, y, z);

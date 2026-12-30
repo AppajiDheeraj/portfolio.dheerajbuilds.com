@@ -212,8 +212,8 @@ export class World {
 
   private step() {
     const { bodies, anchor } = this;
-    const calm = Math.exp(-0.75 * STEP);
-    const calmTurn = Math.exp(-1.8 * STEP);
+    const calm = Math.exp(-1.5 * STEP);
+    const calmTurn = Math.exp(-2.8 * STEP);
     for (const body of bodies) {
       body.speed[1] -= GRAVITY * body.weight * STEP;
       if (body.home) {
@@ -223,7 +223,7 @@ export class World {
         // The chain untwists, so it ends up facing forward again.
         const front = turn(body.spin, [0, 0, 1]);
         const off = Math.sin((Math.atan2(front[0], front[2]) - yaw) / 2);
-        body.turning[1] += (-34 * off - 0.9 * body.turning[1]) * STEP;
+        body.turning[1] += (-90 * off - 3 * body.turning[1]) * STEP;
       }
       if (body === anchor) {
         const spring = 330 * this.stiffness;
@@ -287,7 +287,7 @@ export class World {
     this.stiffness = this.held?.body === this.anchor ? 0.25 : Math.min(1, this.stiffness + seconds * 0.6);
     this.spare += seconds;
     for (; this.spare >= STEP; this.spare -= STEP) this.step();
-    const quick = this.bodies.some((body) => body.loose[0] && length(body.speed) + length(body.turning) * 1.5 > 0.22);
+    const quick = this.bodies.some((body) => body.loose[0] && length(body.speed) + length(body.turning) * 1.5 > 0.4);
     this.still = quick || this.held ? 0 : this.still + seconds;
   }
 }

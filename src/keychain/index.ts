@@ -5,12 +5,16 @@ import { loadParts } from "./parts";
 import { add, type Body, dot, length, scale, sub, turn, type Vec } from "./physics";
 import { Scene } from "./scene";
 
-const stage = document.querySelector<HTMLElement>("[data-keychain]")!;
+const stage = document.querySelector<HTMLElement>("[data-stage]")!;
 const canvas = stage.querySelector("canvas")!;
-const area = canvas.offsetParent!; // the canvas fills it
+const area = canvas.parentElement!;
 const slot = stage.querySelector<HTMLElement>("[data-slot]")!; // the space the clasp fills, between the 4s
 const links = new Map([...document.querySelectorAll<HTMLElement>("[data-charm]")].map((link) => [link.dataset.charm!, link]));
+const page = document.querySelector("main")!; // its data-keychain tells the styles what to show
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+// Without the 3D the page is a plain 404 with text links.
+const fail = () => (page.dataset.keychain = "off");
 
 async function start() {
   const [shapes, picture] = await Promise.all([
@@ -18,14 +22,21 @@ async function start() {
     fetch("/404/face.webp").then((file) => file.blob()).then(createImageBitmap),
   ]);
   const world = hang();
+  if (calm.matches) {
+    world.run(4); // settled, as it won't move
+    world.hits = [];
+  } else {
+    for (const { body } of charms) body.speed = [6, 0, 0]; // a gentle swing says it's real
+  }
   const scene = new Scene(canvas, world, shapes, picture);
-  let width = 0, height = 0, frame = 0, last = 0;
+  let width = 0, height = 0, left = 0, frame = 0, last = 0;
 
   // The clasp's loop is as tall as the 4s, so everything is measured against the slot.
   const layout = () => {
     const box = area.getBoundingClientRect();
     const gap = slot.getBoundingClientRect();
     [width, height] = [box.width, box.height];
+    left = box.left - page.getBoundingClientRect().left;
     const unit = gap.height / 7.8;
     scene.resize(width, height, gap.left - box.left + gap.width / 2, gap.top - box.top + 2.525 * unit, unit, dark());
     wake();
@@ -81,9 +92,10 @@ async function start() {
     for (const { name, body } of charms) {
       const link = links.get(name);
       if (!link) continue;
-      const at = scene.project(body.at, width, height);
-      const size = body.reach * at.k;
-      link.style.translate = `${(at.x - size).toFixed(1)}px ${(at.y - size).toFixed(1)}px`;
+      const middle = scale(body.balls.reduce<Vec>((sum, ball) => add(sum, ball.at), [0, 0, 0]), 1 / body.balls.length);
+      const at = scene.project(add(body.at, turn(body.spin, middle)), width, height);
+      const size = Math.max(...body.balls.map((ball) => length(sub(ball.at, middle)) + ball.r)) * at.k;
+      link.style.setProperty("--at", `${(left + at.x - size).toFixed(1)}px ${(at.y - size).toFixed(1)}px`);
       link.style.setProperty("--size", `${(size * 2).toFixed(1)}px`);
     }
   };
@@ -145,7 +157,8 @@ async function start() {
   document.addEventListener("visibilitychange", wake);
 
   layout();
-  stage.dataset.ready = "";
+  page.dataset.keychain = "ready";
+  canvas.addEventListener("webglcontextlost", fail);
 }
 
-start().catch((error) => console.warn("The keychain couldn't load.", error)); // the text links still work
+start().catch(fail);

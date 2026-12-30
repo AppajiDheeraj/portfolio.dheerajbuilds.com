@@ -163,8 +163,8 @@ def torus(r, wire, mat, steps=40, sides=12, z=0, y=0, side_on=False, **where):
     return tube(path, wire, mat, sides, closed=True, **where)
 
 
-def plate(path, size, viewbox, depth, bevel, mat, at):
-    """Cuts an SVG path out of a sheet with rounded edges. `at` is its middle."""
+def plate(path, size, viewbox, depth, bevel, mat, at, grow=0):
+    """Cuts an SVG path out of a sheet with rounded edges. `at` is its middle. `grow` makes thin lines thicker."""
     file = os.path.join(bpy.app.tempdir, "shape.svg")
     with open(file, "w") as f:
         f.write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {viewbox} {viewbox}"><path d="{path}"/></svg>')
@@ -204,7 +204,7 @@ def plate(path, size, viewbox, depth, bevel, mat, at):
         for inset, y in [(1, -1), (0.3, -0.7), (0, 0), (0, 0), (0.3, 0.7), (1, 1)]:
             deep = {-1: -depth / 2, 1: depth / 2, -0.7: -depth / 2 + bevel * 0.3, 0.7: depth / 2 - bevel * 0.3, 0: (depth / 2 - bevel) * (1 if len(rings) > 2 else -1)}[y]
             rings.append(list(range(len(verts), len(verts) + len(loop))))
-            verts += [Vector((v.x + n.x * bevel * inset, deep, v.y + n.y * bevel * inset)) for v, n in zip(loop, inward)]
+            verts += [Vector((v.x + n.x * (bevel * inset - grow), deep, v.y + n.y * (bevel * inset - grow))) for v, n in zip(loop, inward)]
         faces += bridge(rings)[:-2]
         front.append(rings[0])
         back.append(rings[-1])
@@ -243,7 +243,7 @@ def triangles(obj):
 def clasp():
     r, wire, gate, slope, foot = 2.135, 0.39, -0.28, -0.36, -5.38
     # The middle of the arc is the origin. The straight sides go down into the block.
-    upper = [(r, 0, foot * (1 - i / 3)) for i in range(3)] + arc(r, 0, pi, 40) + [(-r, 0, gate * i / 4) for i in range(1, 5)]
+    upper = [(r, 0, foot * (1 - i / 3)) for i in range(3)] + arc(r, 0, pi, 64) + [(-r, 0, gate * i / 4) for i in range(1, 5)]
     lower = [(-r, 0, gate - 0.035 + (foot - gate) * t) for t in (0, 0.03, 0.06, 0.1, 0.5, 1)]
     parts = [tube(upper, wire, "polished", 32, slant=(None, -slope)), tube(lower, wire, "polished", 32, slant=(-slope, None))]
     parts.append(box((5.1, 1.36, 1.45), 0.18, "brushed", 4, at=(0, 0, -6.005)))
@@ -258,7 +258,7 @@ def ring():
     return [
         lathe(collar(0.80, 0, -0.72, 0.12), "satin"),
         lathe(collar(0.48, -0.68, -1.02, 0.10, 3), "satin", 40),
-        torus(1.73, 0.235, "polished", 72, 20, z=-2.03),
+        torus(1.73, 0.235, "polished", 72, 28, z=-2.03),
     ]
 
 
@@ -301,7 +301,7 @@ def github():
 
 def x():
     # The eyelet sits on the thick stroke, at the top left.
-    return [plate(X, 3.9, 24, 0.62, 0.08, "satin", (1.18, 0, -2.36)), torus(0.34, 0.13, "satin", 28, 10, z=-0.16)]
+    return [plate(X, 3.9, 24, 0.62, 0.08, "satin", (1.18, 0, -2.36), grow=0.075), torus(0.34, 0.13, "satin", 28, 10, z=-0.16)]
 
 
 def cup():
@@ -361,7 +361,7 @@ def strap():
     size = 6.5 / (max(xs) - min(xs))
     print("word height", (max(ys) - min(ys)) * size)
     for v in mesh.vertices:
-        z = -1.3 - 3.75 - (v.co.x - cx) * size
+        z = -1.3 - 4.1 - (v.co.x - cx) * size
         t = (-1.3 - z) / (length - open_) * 0.46
         p = middle(t)
         v.co = Vector(((v.co.y - cy) * size, p.y - thick - 0.018, z))
@@ -432,10 +432,10 @@ def face():
     height = pixels("face-depth.png")[:, :, 0]
     # Carry the heights past the edge before smoothing, so the edge isn't pulled down.
     full = lambda a, r: blur(a * inside, r) / np.maximum(blur(inside, r), 1e-4)
-    height = blur(np.where(inside > 0.9, height, full(height, 24)), 13)
+    height = blur(np.where(inside > 0.9, height, full(height, 24)), 15)
     unit = FACE_SIZE / size
     place = lambda x, y: ((x + 0.5 - size / 2) * unit, (y + 0.5 - size / 2) * unit + FACE_Z)
-    raised = lambda x, y: 1.25 * (float(height[min(size - 1, max(0, round(y))), min(size - 1, max(0, round(x)))]) - 0.5)
+    raised = lambda x, y: 0.85 * (float(height[min(size - 1, max(0, round(y))), min(size - 1, max(0, round(x)))]) - 0.5)
 
     line = [Vector(p) for p in outline(blur(inside, 3))]
     rim, gap = [], 0.13 / unit
@@ -453,7 +453,7 @@ def face():
     # The front: the rim and a honeycomb of points inside it, closer together on the glasses.
     solid = blur(inside, 9) > 0.93
     points = list(rim)
-    step = 0.17 / unit
+    step = 0.15 / unit
     for row in range(int(size / step / 0.866)):
         for column in range(int(size / step)):
             x, y = (column + 0.5 * (row % 2)) * step, row * step * 0.866
@@ -564,14 +564,14 @@ for part, build in PARTS.items():
     # To the browser's axes: Y up, Z towards the viewer.
     points, facing = points[:, [0, 2, 1]] * (1, 1, -1), facing[:, [0, 2, 1]] * (1, 1, -1)
     reach = float(np.abs(points).max())
-    q = np.round(points / reach * 8191).astype(np.int32)
-    o = facing / np.abs(facing).sum(1, keepdims=True)  # octahedral: a direction in two bytes
+    q = np.round(points / reach * 4095).astype(np.int32)
+    o = facing / np.abs(facing).sum(1, keepdims=True)  # octahedral: a direction in two numbers
     flip = o[:, 2] < 0
     folded = (1 - np.abs(o[:, [1, 0]])) * np.where(o[:, :2] >= 0, 1, -1)
-    octa = np.round(np.where(flip[:, None], folded, o[:, :2]) * 127).astype(np.int32)
+    octa = np.round(np.where(flip[:, None], folded, o[:, :2]) * 1023).astype(np.int32)
     delta = lambda a: np.diff(a, axis=0, prepend=np.zeros((1,) + a.shape[1:], a.dtype))
     streams["position"].append(delta(q).T.ravel().astype("<i2"))
-    streams["normal"].append(delta(octa).T.ravel().astype("i1"))
+    streams["normal"].append(delta(octa).T.ravel().astype("<i2"))
     streams["shade"].append(delta(np.round(np.array([light[v] for v in ids]) * 63).astype(np.int32)).astype("i1"))
     streams["material"].append(delta(np.array([slot[v] for v in ids], np.int32)).astype("i1"))
     index = np.array(faces, np.int32)
