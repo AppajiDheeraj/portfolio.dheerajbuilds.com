@@ -1,4 +1,4 @@
-/* The resume, laid straight onto the blurred page. Loaded with src/pages/resume-panel.astro. */
+/* The resume, laid straight onto the page color. Loaded with src/pages/resume-panel.astro. */
 
 #resume-panel {
   position: fixed;
@@ -32,9 +32,7 @@
     position: fixed;
     z-index: -1;
     inset: 0;
-    /* Nearly solid, or the project covers show through as patches behind the text. */
-    background: color-mix(in srgb, var(--color-page) 98%, transparent);
-    backdrop-filter: blur(20px);
+    background: var(--color-page);
   }
 
   &::before,

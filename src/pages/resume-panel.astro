@@ -16,6 +16,8 @@ const [natwest] = profile.upcoming;
 const [iet, wec, tedx] = profile.campus;
 const logos = import.meta.glob<ImageMetadata>("../assets/*", { eager: true, import: "default" });
 
+// The logos use the size and quality of LogoStack.astro's 2x files, so the browser reuses those.
+
 // Left column, then right column. `result` is one short phrase, so each entry stays on two lines.
 const columns = [
   {
