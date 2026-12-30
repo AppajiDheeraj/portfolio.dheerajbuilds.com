@@ -46,11 +46,13 @@ export function slingshot(panel: HTMLDialogElement) {
   const band = panel.querySelector(".band path");
   const tools = [...pit.querySelectorAll<HTMLElement>(".tool-ball")];
   const content = panel.querySelector(".columns");
+  const [note, reward] = panel.querySelectorAll<HTMLElement>(".pen-note span");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
   let state: "ready" | "pulled" | "flying" = "ready";
   let ball: Ball; // the button, while it is out of its socket
   let loose: Ball[] = [];
+  const found = new Set<HTMLElement>(); // every logo knocked loose since the resume opened
   const held = new Map<number, Ball>(); // by pointer, so every finger can hold one
   let home = { x: 0, y: 0, r: 0 };
   let end = { x: 0, y: 0, vx: 0, vy: 0 }; // the loose end of the band
@@ -96,7 +98,19 @@ export function slingshot(panel: HTMLDialogElement) {
     moveButton({ scale: [1, 0.6], opacity: [1, 0] }, 140).onfinish = () => {
       reload();
       dragged = false;
-      moveButton({ scale: [0.4, 1], opacity: [0, 1] }, 260);
+      moveButton({ scale: [0.4, 1], opacity: [0, 1] }, 260).onfinish = showReward;
+    };
+  }
+
+  // Once every logo has been knocked loose, the handwritten note is rewritten.
+  function showReward() {
+    if (found.size < tools.length || note.hidden) return;
+    const pen = note.parentElement;
+    pen.animate({ opacity: [1, 0] }, { duration: 140, easing: EASE_OUT }).onfinish = () => {
+      note.hidden = true;
+      reward.hidden = false;
+      // Like pen-write in global.css.
+      pen.animate({ clipPath: ["inset(-6px 100% -6px 0)", "inset(-6px -8px -6px 0)"] }, { duration: 500, easing: EASE_OUT });
     };
   }
 
@@ -118,9 +132,12 @@ export function slingshot(panel: HTMLDialogElement) {
   // The button hit an edge of the screen. `nx, ny` points away from that edge.
   function crash(speed: number, nx: number, ny: number) {
     if (speed < CRASH) return;
-    const spill = tools.filter((tool) => tool.hidden).slice(0, Math.min(speed > HARD ? 3 : 2, SPILL - spilled));
+    // New logos first: ones that faded off the text are hidden again, and would keep the rest from coming out.
+    const hidden = tools.filter((tool) => tool.hidden).sort((a, b) => Number(found.has(a)) - Number(found.has(b)));
+    const spill = hidden.slice(0, Math.min(speed > HARD ? 3 : 2, SPILL - spilled));
     spilled += spill.length;
     for (const el of spill) {
+      found.add(el);
       const angle = Math.atan2(ny, nx) + (Math.random() - 0.5) * 2.2;
       const kick = clamp(speed * 0.5, 260, 800) * (0.6 + Math.random() * 0.6);
       el.hidden = false;
@@ -443,6 +460,9 @@ export function slingshot(panel: HTMLDialogElement) {
     reload();
     band.removeAttribute("d");
     loose = [];
+    found.clear();
+    note.hidden = false;
+    reward.hidden = true;
     for (const tool of tools) {
       tool.hidden = true;
       tool.classList.remove("fading", "held");

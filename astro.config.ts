@@ -31,8 +31,8 @@ export default defineConfig({
       name: "Caveat",
       cssVariable: "--font-hand",
       styles: ["normal"],
-      // Only the letters in HandNote.astro and the note in resume-panel.astro are downloaded.
-      options: { experimental: { glyphs: [..."Okay Obsessed with details grab the formal PDF"] } },
+      // Only the letters in HandNote.astro and the notes in resume-panel.astro are downloaded.
+      options: { experimental: { glyphs: [..."Okay Obsessed with details grab the formal PDF ok, now"] } },
     },
   ],
 });
