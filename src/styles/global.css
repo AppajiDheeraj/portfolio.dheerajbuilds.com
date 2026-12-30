@@ -5,6 +5,7 @@
 
 /* The resume brings its own classes, in resume.css, so the home page doesn't carry them. */
 @source not "../pages/resume-panel.astro";
+@source not "../keychain";
 
 /* Words in the scripts that Tailwind mistakes for classes. */
 @source not inline("{container,ease-out,filter,lowercase,outline,resize,ring,shadow,text-wrap,transform,transition,visible}");
