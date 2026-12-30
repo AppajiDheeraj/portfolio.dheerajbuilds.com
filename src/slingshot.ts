@@ -15,30 +15,16 @@ const CRASH = 260; // the button knocks logos loose above this speed
 const HARD = 700; // sparks fly above this speed
 const TOP_SPEED = 2800; // for anything thrown by hand
 const TOP_SPIN = 26; // radians per second; any faster and it flickers instead of turning
-
 const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)"; // --ease-out
-
-type Ball = {
-  el: HTMLElement;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  r: number;
-  mass: number;
-  angle: number;
-  // How flat the last hit pressed it, how fast that is changing, and from which side it came.
-  squash: number;
-  squashSpeed: number;
-  side: number;
-};
-type Hold = { ball: Ball; x: number; y: number; offsetX: number; offsetY: number; moved: boolean };
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const speedOf = ({ vx, vy }: Ball) => Math.hypot(vx, vy);
-const newBall = (el: HTMLElement, x: number, y: number, mass: number): Ball => ({
-  el, x, y, mass, r: el.offsetWidth / 2, vx: 0, vy: 0, angle: 0, squash: 0, squashSpeed: 0, side: 0,
+const newBall = (el: HTMLElement, x: number, y: number, mass: number) => ({
+  el, x, y, mass, r: el.offsetWidth / 2, vx: 0, vy: 0, angle: 0,
+  squash: 0, squashSpeed: 0, side: 0, // how flat the last hit pressed it, and from which side
+  held: false, moved: false, toX: 0, toY: 0, gripX: 0, gripY: 0, // in a hand: where it's going, and where it's held
 });
+type Ball = ReturnType<typeof newBall>;
 
 // The outline around two circles: a capsule, or just the first circle when it holds the other.
 function capsule(ax: number, ay: number, ar: number, bx: number, by: number, br: number) {
@@ -55,10 +41,9 @@ function capsule(ax: number, ay: number, ar: number, bx: number, by: number, br:
 }
 
 export function slingshot(panel: HTMLDialogElement) {
-  const socket = panel.querySelector<HTMLElement>(".socket");
-  const button = socket.querySelector("a");
+  const button = panel.querySelector<HTMLElement>(".socket a");
   const pit = panel.querySelector(".pit");
-  const band = panel.querySelector<SVGPathElement>(".band path");
+  const band = panel.querySelector(".band path");
   const tools = [...pit.querySelectorAll<HTMLElement>(".tool-ball")];
   const content = panel.querySelector(".columns");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -66,35 +51,22 @@ export function slingshot(panel: HTMLDialogElement) {
   let state: "ready" | "pulled" | "flying" = "ready";
   let ball: Ball; // the button, while it is out of its socket
   let loose: Ball[] = [];
-  const holds = new Map<number, Hold>(); // by pointer, so every finger can hold one
+  const held = new Map<number, Ball>(); // by pointer, so every finger can hold one
   let home = { x: 0, y: 0, r: 0 };
   let end = { x: 0, y: 0, vx: 0, vy: 0 }; // the loose end of the band
-  let grip = { x: 0, y: 0 };
-  let pointer = 0; // the one pulling the button
+  let grip = { x: 0, y: 0, pointer: 0 }; // where the button is being pulled from
+  let mouse = { x: 0, y: 0, time: 0 };
   let dragged = false;
   let aiming = false; // the arrow points where the button goes, until it hits something
-  let returning: Animation; // the button on its way back to the socket
-  let spilled = 0;
   let landed = false; // touched the floor, or the pile, in this frame
-  let flight = 0;
-  let calm = 0;
-  let still = 0;
-  let freeze = 0;
-  let frame = 0;
-  let last = 0;
-
-  const isHeld = (item: Ball) => [...holds.values()].some((hold) => hold.ball === item);
+  let returning: Animation; // the button on its way back to the socket
+  let [spilled, flight, calm, still, freeze, frame, last] = [0, 0, 0, 0, 0, 0, 0];
 
   function draw({ el, x, y, r, angle, squash, side }: Ball) {
     el.style.translate = `${x - r}px ${y - r}px`;
     el.style.rotate = `${angle}rad`;
     const turn = side - angle;
     el.style.transform = `rotate(${turn}rad) scale(${1 - squash}, ${1 + squash * 0.6}) rotate(${-turn}rad)`;
-  }
-
-  function findHome() {
-    const box = socket.getBoundingClientRect();
-    home = { x: box.x + box.width / 2, y: box.y + box.height / 2, r: box.width / 2 };
   }
 
   function moveButton(keyframes: PropertyIndexedKeyframes, duration: number) {
@@ -128,32 +100,16 @@ export function slingshot(panel: HTMLDialogElement) {
     };
   }
 
-  function reset() {
-    cancelAnimationFrame(frame);
-    frame = freeze = 0;
-    holds.clear();
-    reload();
-    band.removeAttribute("d");
-    loose = [];
-    for (const tool of tools) {
-      tool.hidden = true;
-      tool.classList.remove("fading", "held");
-    }
-  }
-
   function sparks(x: number, y: number, nx: number, ny: number, speed: number) {
     for (let i = 0; i < clamp(speed / 200, 4, 10); i++) {
       const angle = Math.atan2(ny, nx) + (Math.random() - 0.5) * 2.6;
       const distance = clamp(speed / 28, 24, 70) * (0.5 + Math.random() * 0.7);
-      const spark = document.createElement("i");
+      const to = `${x + Math.cos(angle) * distance}px ${y + Math.sin(angle) * distance}px`;
+      const spark = pit.appendChild(document.createElement("i"));
       spark.className = "spark";
       spark.style.rotate = `${angle}rad`;
-      pit.append(spark);
       spark.animate(
-        [
-          { translate: `${x}px ${y}px`, scale: "1", opacity: 1 },
-          { translate: `${x + Math.cos(angle) * distance}px ${y + Math.sin(angle) * distance}px`, scale: "0.3 1", opacity: 0 },
-        ],
+        { translate: [`${x}px ${y}px`, to], scale: ["1", "0.3 1"], opacity: [1, 0] },
         { duration: 300 + Math.random() * 160, easing: EASE_OUT },
       ).onfinish = () => spark.remove();
     }
@@ -162,8 +118,7 @@ export function slingshot(panel: HTMLDialogElement) {
   // The button hit an edge of the screen. `nx, ny` points away from that edge.
   function crash(speed: number, nx: number, ny: number) {
     if (speed < CRASH) return;
-    const hidden = tools.filter((tool) => tool.hidden);
-    const spill = hidden.slice(0, Math.min(speed > HARD ? 3 : 2, SPILL - spilled));
+    const spill = tools.filter((tool) => tool.hidden).slice(0, Math.min(speed > HARD ? 3 : 2, SPILL - spilled));
     spilled += spill.length;
     for (const el of spill) {
       const angle = Math.atan2(ny, nx) + (Math.random() - 0.5) * 2.2;
@@ -182,8 +137,7 @@ export function slingshot(panel: HTMLDialogElement) {
     freeze = clamp(speed / 36000, 0.02, 0.06);
     for (const item of loose) {
       const dx = item.x - ball.x;
-      const push = speed * 0.35 * (1 - Math.hypot(dx, item.y - ball.y) / 280);
-      if (push <= 0) continue;
+      const push = Math.max(0, speed * 0.35 * (1 - Math.hypot(dx, item.y - ball.y) / 280));
       item.vx += Math.sign(dx) * push * 0.5;
       item.vy -= push;
     }
@@ -197,28 +151,25 @@ export function slingshot(panel: HTMLDialogElement) {
 
   function flatten(item: Ball, speed: number, nx: number, ny: number) {
     const squash = Math.min(0.3, speed / 5000);
-    if (speed < 150 || squash < item.squash) return;
-    item.squash = squash;
-    item.squashSpeed = 0;
-    item.side = Math.atan2(ny, nx);
+    if (speed >= 150 && squash >= item.squash) Object.assign(item, { squash, squashSpeed: 0, side: Math.atan2(ny, nx) });
   }
 
-  // Push something back inside the screen, and bounce it.
+  // Push something back inside the screen, and bounce it. `depth` is how far out it is.
   function hitEdge(item: Ball, depth: number, nx: number, ny: number) {
+    if (depth <= 0) return;
     const speed = -(item.vx * nx + item.vy * ny);
     item.x += nx * depth;
     item.y += ny * depth;
     if (speed <= 0) return;
-    if (item === ball) {
-      aiming = false;
-      landed ||= ny < 0;
-    }
     const bounce = speed < 60 ? 0 : BOUNCE;
     item.vx += nx * speed * (1 + bounce);
     item.vy += ny * speed * (1 + bounce);
     flatten(item, speed, nx, ny);
     if (speed > HARD) sparks(item.x - nx * item.r, item.y - ny * item.r, nx, ny, speed);
-    if (item === ball) crash(speed, nx, ny);
+    if (item !== ball) return;
+    aiming = false;
+    landed ||= ny < 0;
+    crash(speed, nx, ny);
   }
 
   function collide(a: Ball, b: Ball) {
@@ -232,66 +183,57 @@ export function slingshot(panel: HTMLDialogElement) {
       landed ||= b.y > a.y + a.r;
     }
     // Something in a hand doesn't give way.
-    const giveA = isHeld(a) ? 0 : 1 / a.mass;
-    const giveB = isHeld(b) ? 0 : 1 / b.mass;
+    const giveA = a.held ? 0 : 1 / a.mass;
+    const giveB = b.held ? 0 : 1 / b.mass;
     const give = giveA + giveB;
     if (!give) return;
     const nx = dx / distance;
     const ny = dy / distance;
+    const speed = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
     // Only part of the overlap per step, so logos that start in one spot spread out smoothly.
     const push = (overlap * 0.4) / give;
-    a.x -= nx * push * giveA;
-    a.y -= ny * push * giveA;
-    b.x += nx * push * giveB;
-    b.y += ny * push * giveB;
-    const speed = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
-    if (speed <= 0) return;
-    const impulse = (speed * (speed < 60 ? 1 : 1 + BOUNCE)) / give;
-    a.vx -= impulse * nx * giveA;
-    a.vy -= impulse * ny * giveA;
-    b.vx += impulse * nx * giveB;
-    b.vy += impulse * ny * giveB;
-    flatten(a, speed, nx, ny);
-    flatten(b, speed, nx, ny);
+    const impulse = speed > 0 ? (speed * (speed < 60 ? 1 : 1 + BOUNCE)) / give : 0;
+    for (const [item, share] of [[a, -giveA], [b, giveB]] as const) {
+      item.x += nx * push * share;
+      item.y += ny * push * share;
+      item.vx += impulse * nx * share;
+      item.vy += impulse * ny * share;
+      flatten(item, speed, nx, ny);
+    }
   }
 
   function step(dt: number, stepsLeft: number) {
     const free = state === "flying" ? [ball, ...loose] : loose;
-    for (const { ball: item, x, y } of holds.values()) {
+    for (const item of held.values()) {
       // Reaches the pointer by the end of the frame. In small steps, so it can't skip past a logo.
-      item.x += (clamp(x, item.r, innerWidth - item.r) - item.x) / stepsLeft;
-      item.y += (clamp(y, item.r, innerHeight - item.r) - item.y) / stepsLeft;
+      item.x += (clamp(item.toX, item.r, innerWidth - item.r) - item.x) / stepsLeft;
+      item.y += (clamp(item.toY, item.r, innerHeight - item.r) - item.y) / stepsLeft;
       // Turns upright in the hand.
       item.angle += (Math.round(item.angle / (2 * Math.PI)) * 2 * Math.PI - item.angle) * (1 - Math.exp(-12 * dt));
     }
     for (const item of free) {
       item.squashSpeed += (-2400 * item.squash - 34 * item.squashSpeed) * dt;
       item.squash += item.squashSpeed * dt;
-      if (isHeld(item)) continue;
+      if (item.held) continue;
       item.vy += GRAVITY * dt;
       item.x += item.vx * dt;
       item.y += item.vy * dt;
       if (item !== ball || !aiming) item.angle += clamp(item.vx / item.r, -TOP_SPIN, TOP_SPIN) * dt;
-      const { r } = item;
-      if (item.x < r) hitEdge(item, r - item.x, 1, 0);
-      if (item.x > innerWidth - r) hitEdge(item, item.x - innerWidth + r, -1, 0);
-      if (item.y < r) hitEdge(item, r - item.y, 0, 1);
-      if (item.y > innerHeight - r) {
-        hitEdge(item, item.y - innerHeight + r, 0, -1);
-        item.vx *= Math.exp(-2.5 * dt);
-      }
+      hitEdge(item, item.r - item.x, 1, 0);
+      hitEdge(item, item.x - innerWidth + item.r, -1, 0);
+      hitEdge(item, item.r - item.y, 0, 1);
+      const depth = item.y - innerHeight + item.r;
+      hitEdge(item, depth, 0, -1);
+      if (depth > 0) item.vx *= Math.exp(-2.5 * dt);
     }
-    for (let i = 0; i < free.length; i++) {
-      for (let j = i + 1; j < free.length; j++) collide(free[i], free[j]);
-    }
+    free.forEach((a, i) => free.slice(i + 1).forEach((b) => collide(a, b)));
 
+    if (state === "pulled") return;
     // The empty band springs home.
-    if (state !== "pulled") {
-      end.vx += (-900 * (end.x - home.x) - 19 * end.vx) * dt;
-      end.vy += (-900 * (end.y - home.y) - 19 * end.vy) * dt;
-      end.x += end.vx * dt;
-      end.y += end.vy * dt;
-    }
+    end.vx += (-900 * (end.x - home.x) - 19 * end.vx) * dt;
+    end.vy += (-900 * (end.y - home.y) - 19 * end.vy) * dt;
+    end.x += end.vx * dt;
+    end.y += end.vy * dt;
   }
 
   function tick(now: number) {
@@ -301,15 +243,15 @@ export function slingshot(panel: HTMLDialogElement) {
     landed = false;
     if (freeze <= 0) {
       // Smoothed, so letting go throws at the speed of the hand, and resting first just drops it.
-      for (const { ball: item, x, y } of holds.values()) {
-        const blend = 1 - Math.exp(-dt / 0.03);
-        item.vx += ((x - item.x) / dt - item.vx) * blend;
-        item.vy += ((y - item.y) / dt - item.vy) * blend;
+      const blend = 1 - Math.exp(-dt / 0.03);
+      for (const item of held.values()) {
+        item.vx += ((item.toX - item.x) / dt - item.vx) * blend;
+        item.vy += ((item.toY - item.y) / dt - item.vy) * blend;
       }
       for (let left = 4; left > 0; left--) step(dt / 4, left);
     }
 
-    if (state === "flying" && !isHeld(ball)) {
+    if (state === "flying" && !ball.held) {
       flight += dt;
       calm = speedOf(ball) < 70 ? calm + dt : 0;
       const done = calm > 0.2 || (landed && flight > 1.4);
@@ -326,23 +268,20 @@ export function slingshot(panel: HTMLDialogElement) {
       // Trembles when it can't stretch much further.
       const strain = Math.max(0, Math.hypot(ball.x - home.x, ball.y - home.y) / REACH - 0.85) * 8;
       draw({ ...ball, x: ball.x + (Math.random() - 0.5) * strain, y: ball.y + (Math.random() - 0.5) * strain });
-    } else if (state !== "ready") draw(ball);
+    } else if (state === "flying") draw(ball);
     loose.forEach(draw);
 
-    const away = Math.hypot(end.x - home.x, end.y - home.y);
-    const springing = away + Math.hypot(end.vx, end.vy) * 0.01 > 0.3;
-    if (state === "pulled" || springing) band.setAttribute("d", capsule(home.x, home.y, home.r, end.x, end.y, home.r - 4));
-    else band.removeAttribute("d");
+    const springing = Math.hypot(end.x - home.x, end.y - home.y) + Math.hypot(end.vx, end.vy) * 0.01 > 0.3;
+    const stretched = state === "pulled" || springing;
+    band.setAttribute("d", stretched ? capsule(home.x, home.y, home.r, end.x, end.y, home.r - 4) : "");
 
-    const busy = state !== "ready" || springing || holds.size || loose.some((item) => speedOf(item) > 14);
+    const busy = state !== "ready" || springing || held.size || loose.some((item) => speedOf(item) > 14);
     still = busy ? 0 : still + dt;
-    if (still < 0.3) frame = requestAnimationFrame(tick);
-    else {
-      frame = 0;
-      // The pile stays, except for logos that cover the text.
-      const textEnd = content.getBoundingClientRect().bottom;
-      for (const { el, y, r } of loose) el.classList.toggle("fading", y - r < textEnd);
-    }
+    frame = still < 0.3 ? requestAnimationFrame(tick) : 0;
+    if (frame) return;
+    // The pile stays, except for logos that cover the text.
+    const textEnd = content.getBoundingClientRect().bottom;
+    for (const { el, y, r } of loose) el.classList.toggle("fading", y - r < textEnd);
   }
 
   function wake() {
@@ -353,108 +292,42 @@ export function slingshot(panel: HTMLDialogElement) {
   }
 
   // Hold a logo, or catch the button in the air.
-  function grab(item: Ball, event: PointerEvent) {
-    if (event.button !== 0 || isHeld(item)) return;
-    item.el.setPointerCapture(event.pointerId);
+  function grab(item: Ball, { pointerId, clientX, clientY }: PointerEvent) {
+    if (item.held) return;
+    item.el.setPointerCapture(pointerId);
     item.el.classList.remove("fading");
     item.el.classList.add("held");
-    const { clientX, clientY } = event;
-    holds.set(event.pointerId, { ball: item, x: item.x, y: item.y, offsetX: item.x - clientX, offsetY: item.y - clientY, moved: false });
-    item.vx = item.vy = 0;
+    held.set(pointerId, item);
+    const { x, y } = item;
+    Object.assign(item, { held: true, moved: false, toX: x, toY: y, gripX: x - clientX, gripY: y - clientY, vx: 0, vy: 0 });
     wake();
   }
 
-  function drag(event: PointerEvent) {
-    const hold = holds.get(event.pointerId);
-    if (!hold) return;
-    const x = event.clientX + hold.offsetX;
-    const y = event.clientY + hold.offsetY;
-    if (!hold.moved && Math.hypot(x - hold.x, y - hold.y) < 5) return; // still a tap
-    hold.moved = true;
-    hold.x = x;
-    hold.y = y;
-  }
-
-  function letGo(event: PointerEvent) {
-    const hold = holds.get(event.pointerId);
-    if (!hold) return;
-    holds.delete(event.pointerId);
-    const item = hold.ball;
+  function letGo(item: Ball, pointerId: number) {
+    held.delete(pointerId);
+    item.held = false;
     item.el.classList.remove("held");
     const slowDown = Math.min(1, TOP_SPEED / speedOf(item));
     item.vx *= slowDown;
     item.vy *= slowDown;
-    // A tap makes a logo hop.
-    if (!hold.moved && item !== ball) {
+    if (item === ball) flight = calm = spilled = 0;
+    else if (!item.moved) {
+      // A tap makes a logo hop.
       item.vx = (Math.random() - 0.5) * 360;
       item.vy = -720;
     }
     wake();
   }
 
-  for (const el of tools) {
-    el.addEventListener("pointerdown", (event) => {
-      grab(loose.find((tool) => tool.el === el), event);
-    });
-    el.addEventListener("pointermove", drag);
-    el.addEventListener("lostpointercapture", letGo);
-    el.addEventListener("transitionend", (event) => {
-      if (event.propertyName !== "opacity" || !el.classList.contains("fading")) return;
-      el.hidden = true;
-      el.classList.remove("fading");
-      loose = loose.filter((item) => item.el !== el);
-      wake(); // others may have rested on it
-    });
-  }
-
-  // A quick sweep of the mouse scatters the pile. A slow one doesn't, or logos would run from the hand.
-  let mouse = { x: 0, y: 0, time: 0 };
-  panel.addEventListener("pointermove", (event) => {
-    if (event.pointerType !== "mouse") return;
-    const { clientX: x, clientY: y, timeStamp: time } = event;
-    const from = mouse;
-    mouse = { x, y, time };
-    const seconds = (time - from.time) / 1000;
-    if (event.buttons || !loose.length || seconds <= 0 || seconds > 0.1) return;
-    const dx = x - from.x;
-    const dy = y - from.y;
-    const speed = Math.hypot(dx, dy) / seconds;
-    if (speed < 900) return;
-    const push = Math.min(speed * 0.4, 1100) / speed / seconds;
-    for (const item of loose) {
-      // The closest the mouse came to it since the last event.
-      const along = clamp(((item.x - from.x) * dx + (item.y - from.y) * dy) / (dx * dx + dy * dy), 0, 1);
-      if (Math.hypot(from.x + dx * along - item.x, from.y + dy * along - item.y) > item.r) continue;
-      item.vx = dx * push;
-      item.vy = dy * push - 260;
-      wake();
-    }
-  });
-
-  button.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0 || state === "pulled") return;
-    dragged = state === "flying"; // catching it isn't a click
-    if (dragged) {
-      returning?.cancel();
-      aiming = false;
-      return grab(ball, event);
-    }
-    if (reducedMotion.matches) return;
-    pointer = event.pointerId;
-    grip = { x: event.clientX, y: event.clientY };
-    button.setPointerCapture(event.pointerId);
-  });
-
-  button.addEventListener("pointermove", (event) => {
-    if (!button.hasPointerCapture(event.pointerId)) return;
-    if (holds.has(event.pointerId)) return drag(event);
-    const dx = event.clientX - grip.x;
-    const dy = event.clientY - grip.y;
+  function pull({ clientX, clientY }: PointerEvent) {
+    const dx = clientX - grip.x;
+    const dy = clientY - grip.y;
     const distance = Math.hypot(dx, dy);
     if (state === "ready") {
       if (distance < 5) return;
       reload();
-      findHome();
+      const box = button.parentElement.getBoundingClientRect();
+      home = { x: box.x + box.width / 2, y: box.y + box.height / 2, r: box.width / 2 };
       ball = newBall(button, home.x, home.y, 2);
       state = "pulled";
       button.classList.add("loose");
@@ -466,28 +339,76 @@ export function slingshot(panel: HTMLDialogElement) {
     }
     // Follows the hand at first, then gets stiffer.
     const stretch = (REACH * Math.tanh(distance / REACH)) / (distance || 1);
-    ball.x = end.x = clamp(home.x + dx * stretch, home.r, innerWidth - home.r);
-    ball.y = end.y = clamp(home.y + dy * stretch, home.r, innerHeight - home.r);
-    end.vx = end.vy = 0;
+    ball.x = clamp(home.x + dx * stretch, home.r, innerWidth - home.r);
+    ball.y = clamp(home.y + dy * stretch, home.r, innerHeight - home.r);
+    end = { x: ball.x, y: ball.y, vx: 0, vy: 0 };
     wake();
-  });
+  }
 
-  button.addEventListener("lostpointercapture", (event) => {
-    if (holds.has(event.pointerId)) {
-      flight = calm = spilled = 0;
-      return letGo(event);
-    }
-    if (state !== "pulled") return;
+  function shoot() {
     flight = calm = spilled = 0;
     const dx = home.x - ball.x;
     const dy = home.y - ball.y;
-    const pull = Math.hypot(dx, dy) / REACH;
-    if (!dragged || pull < 0.15) return slideBack();
-    const power = 9 + 14 * pull * pull; // a full stretch throws much harder than a short one
+    const stretch = Math.hypot(dx, dy) / REACH;
+    if (!dragged || stretch < 0.15) return slideBack();
+    const power = 9 + 14 * stretch * stretch; // a full stretch throws much harder than a short one
     ball.vx = dx * power;
     ball.vy = dy * power;
     state = "flying";
     wake();
+  }
+
+  // A quick sweep of the mouse scatters the pile. A slow one doesn't, or logos would run from the hand.
+  function sweep(from: typeof mouse) {
+    const dx = mouse.x - from.x;
+    const dy = mouse.y - from.y;
+    const seconds = (mouse.time - from.time) / 1000;
+    const speed = Math.hypot(dx, dy) / seconds;
+    if (!loose.length || seconds <= 0 || seconds > 0.1 || speed < 900) return;
+    const push = Math.min(speed * 0.4, 1100) / speed / seconds;
+    for (const item of loose) {
+      // The closest the mouse came to it since the last event.
+      const along = clamp(((item.x - from.x) * dx + (item.y - from.y) * dy) / (dx * dx + dy * dy), 0, 1);
+      if (Math.hypot(from.x + dx * along - item.x, from.y + dy * along - item.y) > item.r) continue;
+      item.vx = dx * push;
+      item.vy = dy * push - 260;
+      wake();
+    }
+  }
+
+  panel.addEventListener("pointerdown", (event) => {
+    const el = (event.target as Element).closest(".socket a, .tool-ball");
+    if (!el || event.button !== 0) return;
+    if (el !== button) return grab(loose.find((tool) => tool.el === el), event);
+    if (state === "pulled") return;
+    dragged = state === "flying"; // catching it isn't a click
+    if (dragged) {
+      returning?.cancel();
+      aiming = false;
+      grab(ball, event);
+    } else if (!reducedMotion.matches) {
+      grip = { x: event.clientX, y: event.clientY, pointer: event.pointerId };
+      button.setPointerCapture(event.pointerId);
+    }
+  });
+
+  panel.addEventListener("pointermove", (event) => {
+    const { clientX, clientY, pointerId } = event;
+    const from = mouse;
+    if (event.pointerType === "mouse") mouse = { x: clientX, y: clientY, time: event.timeStamp };
+    const item = held.get(pointerId);
+    if (item) {
+      const x = clientX + item.gripX;
+      const y = clientY + item.gripY;
+      item.moved ||= Math.hypot(x - item.toX, y - item.toY) >= 5; // less is still a tap
+      if (item.moved) Object.assign(item, { toX: x, toY: y });
+    } else if (button.hasPointerCapture(pointerId)) pull(event);
+    else if (event.pointerType === "mouse" && !event.buttons) sweep(from);
+  });
+
+  panel.addEventListener("lostpointercapture", ({ pointerId }) => {
+    if (held.has(pointerId)) letGo(held.get(pointerId), pointerId);
+    else if (state === "pulled" && pointerId === grip.pointer) shoot();
   });
 
   // The system took the touch away, for a gesture of its own. Only letting go shoots.
@@ -497,14 +418,32 @@ export function slingshot(panel: HTMLDialogElement) {
   button.addEventListener("click", (event) => dragged && event.detail && event.preventDefault());
   addEventListener("resize", () => loose.length && wake());
 
+  pit.addEventListener("transitionend", ({ target, propertyName }: TransitionEvent) => {
+    const el = target as HTMLElement;
+    if (propertyName !== "opacity" || !el.classList.contains("fading")) return;
+    el.hidden = true;
+    el.classList.remove("fading");
+    loose = loose.filter((item) => item.el !== el);
+    wake(); // others may have rested on it
+  });
+
   panel.addEventListener("close", async () => {
-    for (const [id, hold] of holds) hold.ball.el.releasePointerCapture(id);
+    for (const [id, item] of held) item.el.releasePointerCapture(id);
     if (state === "pulled") {
-      button.releasePointerCapture(pointer);
+      button.releasePointerCapture(grip.pointer);
       slideBack();
     }
     // The logos fade out with the panel. Opening it again halfway cancels the fade, which ends the wait too.
     await Promise.allSettled(panel.getAnimations().map((fade) => fade.finished));
-    reset();
+    cancelAnimationFrame(frame);
+    frame = freeze = 0;
+    held.clear();
+    reload();
+    band.removeAttribute("d");
+    loose = [];
+    for (const tool of tools) {
+      tool.hidden = true;
+      tool.classList.remove("fading", "held");
+    }
   });
 }

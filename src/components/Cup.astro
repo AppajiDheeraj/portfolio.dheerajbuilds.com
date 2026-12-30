@@ -5,25 +5,13 @@ import cup from "../assets/cup.svg";
 ---
 
 <span id="cup" class="relative shrink-0" aria-hidden="true">
-  <img class="body" src={cup.src} alt="" width="16" height="20" />
-  <svg class="steam absolute -top-1.5 left-1.5" width="7" height="5" viewBox="0 0 8 6">
+  <img class="rotate-6" src={cup.src} alt="" width="16" height="20" />
+  <svg class="steam absolute -top-1.5 left-1.5 stroke-body opacity-0" width="7" height="5" viewBox="0 0 8 6" fill="none" stroke-width="1.4" stroke-linecap="round">
     <path d="M2 5C1 4 3 3 2 1.5M6 5C5 4 7 3 6 1.5" />
   </svg>
 </span>
 
 <style>
-  .body {
-    transform: rotate(6deg);
-  }
-
-  .steam {
-    fill: none;
-    stroke: var(--color-body);
-    stroke-linecap: round;
-    stroke-width: 1.4;
-    opacity: 0;
-  }
-
   :global(:root:not([data-splash])) .steam {
     animation: steam 1100ms 200ms;
   }

@@ -44,62 +44,92 @@ const stack = {
   Backend: ["Node.js", "FastAPI", "PostgreSQL", "Docker"],
   Languages: ["TypeScript", "Go", "Python", "Java"],
 };
+const section = "grid gap-3 desktop:gap-4.5";
 const symbol = (tool: string) => `/stack.svg#${tool.toLowerCase().replace(/[^a-z]/g, "")}`;
 ---
 
 <style is:inline set:html={styles}></style>
 
 <dialog id="resume-panel" aria-labelledby="resume-title" tabindex="-1">
-  <svg class="band" aria-hidden="true"><path /></svg>
-  <div class="resume">
-    <header>
-      <h2 id="resume-title">Resume</h2>
-      <span class="pen-note" aria-hidden="true">
+  {/* Behind the text, so it doesn't cover the handwritten note. */}
+  <svg class="band pointer-events-none fixed inset-0 -z-1 size-full fill-surface-hover" aria-hidden="true"><path /></svg>
+  <div
+    class="resume m-auto grid w-full max-w-120 gap-6 px-6 pt-[max(24px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] desktop:max-w-280 desktop:gap-[clamp(32px,5.8dvh,52px)] desktop:px-10"
+  >
+    <header class="flex items-center gap-2">
+      <h2 id="resume-title" class="flex-1 text-2xl/9 font-semibold tracking-[-0.025em] text-heading">Resume</h2>
+      <span class="pen-note flex -rotate-2 items-center gap-1 text-lg/none whitespace-nowrap text-note select-none desktop:text-[1.375rem]/none" aria-hidden="true">
         grab the formal PDF
-        <svg viewBox="0 0 34 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <svg class="mt-1.5 w-7 desktop:w-8.5" viewBox="0 0 34 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
           <path pathLength="1" d="M2 5c8 9 18 11 29 7" />
           <path pathLength="1" d="m24 6 7.5 6-6 7" />
         </svg>
       </span>
-      <span class="socket">
-        <a href={links.resumeDownload} draggable="false" aria-label="Download resume as PDF" title="Download PDF">
+      {/* The negative margin leaves the socket no more room than the button. */}
+      <span class="socket -m-1.5 grid size-13 place-items-center rounded-full">
+        <a
+          class="relative grid size-10 place-items-center rounded-full bg-primary text-on-primary select-none after:absolute after:-inset-0.5 after:rounded-full hover:scale-106"
+          href={links.resumeDownload}
+          draggable="false"
+          aria-label="Download resume as PDF"
+          title="Download PDF"
+        >
           <Download width="18" height="18" />
         </a>
       </span>
       <form method="dialog">
-        <button class="resume-close press" aria-label="Close"><Close width="18" height="18" /></button>
+        <button class="press -mr-2.75 grid size-10 place-items-center rounded-full hover:bg-surface-hover hover:text-heading" aria-label="Close">
+          <Close width="18" height="18" />
+        </button>
       </form>
     </header>
 
-    <div class="columns">
+    <div class="columns grid gap-6 desktop:grid-cols-2 desktop:gap-[clamp(48px,6.7vw,96px)]">
       {
         columns.map((sections, i) => (
-          <div>
+          <div class="grid content-start gap-6 desktop:gap-11">
             {Object.entries(sections).map(([title, entries]) => (
-              <section>
+              <section class={section}>
                 <h3>{title}</h3>
-                <ul class="roles">
+                <ul class="roles grid gap-3.5 desktop:gap-5.5">
                   {entries.map(({ name, href, logo, inset, emblem, alt = "", role, result, dates }: Record<string, any>) => (
-                    <li>
-                      <Image class:list={["role-logo", { inset, emblem }]} src={logos[`../assets/${logo}`]} width={96} height={96} fit="inside" quality={75} alt={alt} />
-                      <a href={href} target="_blank" rel="noopener">{name}</a>
-                      <span class="dates">{dates}</span>
-                      <p>{role}{result && <span class="result">. {result}</span>}</p>
+                    <li class="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline">
+                      <Image
+                        class:list={[
+                          "row-span-2 mr-3 size-7 self-center rounded-lg border border-divider bg-[white] bg-clip-padding",
+                          inset ? "object-contain p-0.5" : "object-cover",
+                          emblem && "emblem p-px",
+                        ]}
+                        src={logos[`../assets/${logo}`]}
+                        width={96}
+                        height={96}
+                        fit="inside"
+                        quality={75}
+                        alt={alt}
+                      />
+                      <a
+                        class="justify-self-start text-[15px] font-medium text-heading underline decoration-transparent decoration-[1.5px] underline-offset-4 after:absolute after:-inset-x-3 after:-inset-y-1.75 after:rounded-xl desktop:after:-inset-y-2.75"
+                        href={href}
+                        target="_blank"
+                        rel="noopener">{name}</a>
+                      <span class="pl-4 text-[13px] tabular-nums">{dates}</span>
+                      <p class="col-span-2 text-pretty">{role}{result && <span class="hidden desktop:inline">. {result}</span>}</p>
                     </li>
                   ))}
                 </ul>
               </section>
             ))}
             {i === 1 && (
-              <section>
+              <section class={section}>
                 <h3>Stack</h3>
-                <dl class="tools">
+                {/* On a phone the groups run together, so no tool is left alone on a line. */}
+                <dl class="flex flex-wrap gap-x-4 gap-y-3 desktop:grid desktop:gap-3.5">
                   {Object.entries(stack).map(([group, tools]) => (
-                    <div>
-                      <dt>{group}</dt>
+                    <div class="contents flex-wrap gap-x-5 gap-y-2 desktop:flex desktop:pl-25.75">
+                      <dt class="hidden desktop:-ml-25.75 desktop:block desktop:w-20.75">{group}</dt>
                       {tools.map((tool) => (
-                        <dd>
-                          <svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href={symbol(tool)} /></svg>
+                        <dd class="flex items-center gap-1.75 text-heading">
+                          <svg class="text-body" width="14" height="14" fill="currentColor" aria-hidden="true"><use href={symbol(tool)} /></svg>
                           {tool}
                         </dd>
                       ))}
@@ -115,10 +145,14 @@ const symbol = (tool: string) => `/stack.svg#${tool.toLowerCase().replace(/[^a-z
   </div>
 
   {/* The logos the slingshot knocks loose. */}
-  <div class="pit" aria-hidden="true">
+  <div class="pit pointer-events-none fixed inset-0" aria-hidden="true">
     {
       Object.values(stack).flat().map((tool) => (
-        <span class="tool-ball" title={tool} hidden>
+        <span
+          class="tool-ball pointer-events-auto absolute top-0 left-0 grid size-11 cursor-grab place-items-center rounded-full border border-divider bg-surface bg-clip-padding text-heading select-none hover:bg-surface-hover"
+          title={tool}
+          hidden
+        >
           <svg width="24" height="24" fill="currentColor"><use href={symbol(tool)} /></svg>
         </span>
       ))

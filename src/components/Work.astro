@@ -16,6 +16,8 @@ const projects = [
   { title: "Meet.AI", summary: "Meetings with AI agents you create", image: meetAi, icon: meetAiIcon, href: "https://meetai-pearl.vercel.app", repo: "meetai" },
 ];
 const external = { target: "_blank", rel: "noopener" };
+const action =
+  "press relative flex h-7 items-center gap-1.5 rounded-lg bg-surface px-2 text-[13px] text-heading hover:bg-surface-hover pointer-coarse:before:absolute pointer-coarse:before:-inset-x-0.75 pointer-coarse:before:-inset-y-2";
 ---
 
 <ul class="grid gap-10">
@@ -23,10 +25,11 @@ const external = { target: "_blank", rel: "noopener" };
     projects.map(({ title, summary, image, icon, href, repo }, i) => (
       <li>
         {/* The same link as Visit, so the keyboard and screen readers skip it. */}
-        <a class="cover press" href={href} {...external} tabindex="-1" aria-hidden="true">
+        <a class="press relative block aspect-11/7 overflow-hidden rounded-[10px] after:absolute after:inset-0 after:rounded-[inherit] after:border after:border-divider" href={href} {...external} tabindex="-1" aria-hidden="true">
           <Image
             src={image}
             alt=""
+            class="size-full object-cover"
             loading={i === 0 ? "eager" : "lazy"}
             widths={[640, 1056, 1650]}
             sizes="(max-width: 860px) min(100vw - 48px, 560px), 50vw"
@@ -38,11 +41,11 @@ const external = { target: "_blank", rel: "noopener" };
             <span class="block font-medium text-heading">{title}</span>
             {summary}
           </p>
-          <a class="action press" href={href} {...external} aria-label={`Visit ${title}`}>
+          <a class={action} href={href} {...external} aria-label={`Visit ${title}`}>
             <Window width="14" height="14" />
             Visit
           </a>
-          <a class="action press -ml-1.5" href={`${profile.links.github}/${repo}`} {...external} aria-label={`${title} on GitHub`}>
+          <a class={`${action} -ml-1.5`} href={`${profile.links.github}/${repo}`} {...external} aria-label={`${title} on GitHub`}>
             <GitHub width="14" height="14" />
           </a>
         </div>
@@ -50,55 +53,3 @@ const external = { target: "_blank", rel: "noopener" };
     ))
   }
 </ul>
-
-<style>
-  .cover {
-    position: relative;
-    display: block;
-    overflow: hidden;
-    aspect-ratio: 11 / 7;
-    border-radius: 10px;
-
-    &::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      border: 1px solid var(--color-divider);
-      border-radius: inherit;
-    }
-  }
-
-  .cover img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  .action {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    height: 28px;
-    padding-inline: 8px;
-    border-radius: 8px;
-    background: var(--color-surface);
-    color: var(--color-heading);
-    font-size: 13px;
-
-    @media (hover: hover) and (pointer: fine) {
-      &:hover {
-        background: var(--color-surface-hover);
-      }
-    }
-
-    /* Easier to hit with a finger. */
-    @media (pointer: coarse) {
-      &::before {
-        content: "";
-        position: absolute;
-        inset: -8px -3px;
-      }
-    }
-  }
-</style>
