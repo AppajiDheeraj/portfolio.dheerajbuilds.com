@@ -15,20 +15,19 @@ const FRICTION = 0.25;
 const LEAN = 0.055; // radians the clasp tilts easily
 const SETTLE = 7; // extra drag on slow things, so the last sway dies out
 const GRIP = 11000; // the strongest pull of a hand, about eleven times the face's weight
+const TAUT = 4000; // and once the chain is tight, as pulling harder would only make it tremble
 const THROW = 130; // the fastest a charm can be thrown, so a wild flick can't push a chain through another
 const RUB = 0.4; // steel on steel: how slanted a chain can pull before it slides along the ring
 const SLIDE = 60; // the fastest it slides
 const APART = 0.16; // radians between two chains on the ring
 const BESIDE = 0.35; // and between a chain and the eye
 const SLANT = 0.74; // how steeply the ring's wire fits through the eye: the sine of the angle
+const CHAFE = 20; // drag on links, as they rub against each other
 const FIRM = 0.3; // how much of the way to the hand a held charm goes in one step
 const PINCH = 60; // how much fingers steady it
 const FACING = 1600; // how hard they keep it facing the viewer
 const UPRIGHT = 300; // and upright, which a tight chain easily beats
 const AHEAD = 2.8; // how far in front a dropped charm stays
-const GIVE = 0.1; // how far past the end of its chain a charm can be pulled
-const PATIENCE = 1; // seconds a charm may be caught in another one's chain
-const LIFT = 1.4; // times its weight, to help it out
 const NEARBY = 0.5; // things this close are checked for touching, until the next look around
 
 export const add = (a: Vec, b: Vec, k = 1): Vec => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -150,8 +149,6 @@ export type Rope = {
   hoop?: Body; // the first joint, which holds on to the ring
   to: Body;
   bed: Vec; // where the charm rests
-  caught: number; // seconds it has been lying on another charm, or stuck in a chain
-  freed: boolean; // that took too long, so it is helped out and may slip past chains, but never past charms
   front: boolean; // it was dropped in front of the others, and stays there until the way back is clear
   loop?: { r: number; ring: number; charm: number }; // a closed loop of beads: their size, and which bead is at the ring and at the charm
 };
@@ -164,8 +161,8 @@ export class World {
   bodies: Body[] = [];
   joints: Joint[] = [];
   ropes: Rope[] = [];
-  // Held `on` a point from its centre, by a hand moving from `at` to `to`. It looks the same anywhere `along` the line of sight.
-  held?: { body: Body; on: Vec; at: Vec; to: Vec; along: Vec };
+  // Held `on` a point from its centre, by a hand moving from `at` to `to`.
+  held?: { body: Body; on: Vec; at: Vec; to: Vec };
   anchor: Body; // the clasp: swings from a fixed point, but never far
   ring: Body;
   size: { r: number; wire: number }; // of the ring: to the middle of its wire, and half the wire's thickness
@@ -241,7 +238,7 @@ export class World {
 
   private tie(rope: Pick<Rope, "place" | "length" | "nodes" | "to" | "hoop" | "loop">) {
     this.bodies.push(...rope.nodes, rope.to);
-    this.ropes.push({ ...rope, bed: rope.to.at, caught: 0, freed: false, front: false });
+    this.ropes.push({ ...rope, bed: rope.to.at, front: false });
   }
 
   // Which way a chain pulls on the ring, along its wire and all.
@@ -334,6 +331,11 @@ export class World {
     b.shift(armB, along, -push);
   }
 
+  // Up the chains, from the charms to the ring.
+  private tighten() {
+    for (let i = this.joints.length - 1; i >= 0; i--) this.hold(this.joints[i]);
+  }
+
   // The wire is too thick to stand upright in the eye. Past that, the ring has to tip over instead.
   private slant() {
     const { ring, eye } = this;
@@ -347,26 +349,16 @@ export class World {
   }
 
   private grip() {
-    const { body, on, at, along } = this.held;
+    // The hand stays where the pointer is, whatever the ring does. It only pulls less once the chain is tight.
+    const { body, on, at } = this.held;
     const arm = turn(body.spin, on);
-    let goal = at;
     const rope = this.ropes.find(({ to }) => to === body);
-    if (rope) {
-      const top = this.ring.point(rope.place.at);
-      const reach = rope.length + length(add(on, body.centre)) + GIVE;
-      const line = sub(at, top);
-      if (length(line) > reach) {
-        // Out of reach: move it towards the viewer first, as that keeps it under the cursor.
-        const side = add(line, along, -dot(line, along));
-        const far = length(side);
-        goal = far < reach ? add(add(top, side), along, -Math.sqrt(reach * reach - far * far)) : add(top, side, reach / far);
-      }
-    }
-    const gap = sub(goal, add(body.at, arm));
+    const tight = rope && length(sub(at, this.ring.point(rope.place.at))) > rope.length + length(add(on, body.centre));
+    const gap = sub(at, add(body.at, arm));
     const distance = length(gap);
     if (distance < 1e-6) return;
     const way = scale(gap, 1 / distance);
-    body.shift(arm, way, Math.min((distance * FIRM) / body.ease(arm, way), GRIP * this.tick * this.tick));
+    body.shift(arm, way, Math.min((distance * FIRM) / body.ease(arm, way), (tight ? TAUT : GRIP) * this.tick * this.tick));
   }
 
   private locate() {
@@ -402,7 +394,9 @@ export class World {
     // Everything against the ring's wire.
     const reach = size.r + size.wire;
     for (const grain of this.grains) {
-      if (grain.body === grain.rope.hoop || apart(grain.at, ring.at, reach + grain.r)) continue;
+      const { hoop, loop, to } = grain.rope;
+      if (loop ? grain.body !== to : grain.body === hoop) continue; // it hangs on the ring, so it can't also be pushed off it
+      if (apart(grain.at, ring.at, reach + grain.r)) continue;
       const local = unturn(ring.spin, sub(grain.at, ring.at));
       const flat = Math.hypot(local[0], local[1]) || 1;
       const wire: Vec = [(local[0] / flat) * size.r, (local[1] / flat) * size.r, 0];
@@ -448,27 +442,17 @@ export class World {
 
   private look() {
     this.locate();
-    this.near = this.pairs.filter(([a, b]) => !apart(a.at, b.at, a.r + b.r + NEARBY) && !this.slips(a, b));
-  }
-
-  private slips(a: Grain, b: Grain) {
-    return a.rope !== b.rope && (a.rope.freed || b.rope.freed) && !(a.body.loose[0] && b.body.loose[0]);
+    this.near = this.pairs.filter(([a, b]) => !apart(a.at, b.at, a.r + b.r + NEARBY));
   }
 
   private step() {
     const { bodies, anchor } = this;
-    for (const { to, front, caught, freed } of this.ropes) {
+    for (const { to, front } of this.ropes) {
       if (to === this.held?.body) continue;
       const { x, z, pull } = to.home;
       const nudge = (off: number) => Math.max(-NUDGE, Math.min(NUDGE, off * pull)) * this.tick;
       to.speed[0] += nudge(x - to.at[0]);
-      const out = freed && caught > 0; // all the way out first, clear of the others
-      const depth = (front || (out && z > 0) ? AHEAD : out ? -AHEAD : z) - to.at[2];
-      to.speed[2] += nudge(depth * DEPTH) * (out ? 4 : 1);
-      if (!out) continue;
-      // Lifted off what it lies on, and turned until it hangs straight again.
-      if (Math.abs(depth) > 0.8) to.speed[1] += GRAVITY * LIFT * this.tick;
-      to.turning = add(to.turning, cross(turn(to.spin, [0, 1, 0]), [0, 1, 0]), 4 * UPRIGHT * this.tick);
+      to.speed[2] += nudge(((front ? AHEAD : z) - to.at[2]) * DEPTH);
     }
     for (const body of bodies) {
       body.speed[1] -= GRAVITY * this.tick;
@@ -490,7 +474,7 @@ export class World {
         const spring = 1200 * (1 + (tilt / LEAN) ** 4);
         for (const i of [0, 1, 2]) body.turning[i] += (-spring * 2 * body.spin[i] * Math.sign(body.spin[3] || 1) - 40 * body.turning[i]) * this.tick;
       }
-      const drag = this.thick + Math.min(30, Math.max(0, this.loose - 6) * 5) + SETTLE / (1 + dot(body.speed, body.speed)) + (holding ? PINCH : 0);
+      const drag = this.thick + Math.min(30, Math.max(0, this.loose - 6) * 5) + SETTLE / (1 + dot(body.speed, body.speed)) + (holding ? PINCH : 0) + (body.loose[0] ? 0 : CHAFE);
       body.speed = scale(body.speed, 1 - (1.5 + drag) * this.tick);
       body.turning = scale(body.turning, 1 - (2.8 + drag) * this.tick);
       body.was = body.at;
@@ -502,13 +486,13 @@ export class World {
     const contacts: Contact[] = [];
     this.slide();
     if (this.held) this.grip();
-    // Down the chains, then back up: they stretch far less this way.
     for (const joint of this.joints) this.hold(joint);
     this.loops();
-    for (let i = this.joints.length - 1; i >= 0; i--) this.hold(this.joints[i]);
+    this.tighten();
     this.slant();
     if (this.held) this.grip();
-    this.collide(contacts); // last, as nothing may end up inside something else
+    this.collide(contacts);
+    this.tighten(); // last, as a chain never comes apart
 
     for (const body of bodies) {
       body.speed = scale(sub(body.at, body.was), 1 / this.tick);
@@ -566,21 +550,13 @@ export class World {
     const quick = this.bodies.some((body) => length(body.speed) + length(body.turning) * 1.5 > (body.loose[0] ? 0.4 : 1.5));
     for (const rope of this.ropes) {
       const { to, bed } = rope;
-      const held = to === this.held?.body;
-      const lost = to.at[1] - bed[1] > 0.8 || Math.abs(to.at[0] - bed[0]) > 2.5;
-      const lying = !held && !this.thick && lost && length(to.speed) < 5; // while it settles, its place isn't known yet
-      rope.caught = Math.max(0, Math.min(PATIENCE, rope.caught + (lying ? seconds : -2 * seconds)));
-      if (rope.caught === PATIENCE) rope.freed = true;
-      // Solid again once it is out, but not inside a chain.
-      else if (rope.freed && (held || !lost))
-        rope.freed = this.pairs.some(([a, b]) => (a.rope === rope || b.rope === rope) && this.slips(a, b) && length(sub(a.at, b.at)) < a.r + b.r);
-      if (held) rope.front = to.at[2] > to.home.z + 1;
+      if (to === this.held?.body) rope.front = to.at[2] > to.home.z + 1;
       else if (rope.front && length([to.at[0] - bed[0], to.at[1] - bed[1], 0]) < 1.5)
         rope.front = this.ropes.some((other) => other !== rope && covers(to, other.to));
     }
     // Whatever still trembles after a while is brought to rest, so the page can stop drawing.
     this.loose = this.held ? 0 : this.loose + seconds;
-    this.still = this.held || (this.loose < 10 && (quick || this.ropes.some((rope) => rope.freed))) ? 0 : this.still + seconds;
+    this.still = this.held || (this.loose < 10 && quick) ? 0 : this.still + seconds;
   }
 
   // Where everything is, as one list of numbers: every body's place and spin, then where the chains and the eye hold the ring.
@@ -613,7 +589,7 @@ export class World {
     this.loose = 0;
     this.thick = 8;
     this.still = 0;
-    for (const rope of this.ropes) [rope.caught, rope.front, rope.freed] = [0, false, false];
+    for (const rope of this.ropes) rope.front = false;
     for (let i = 0; i < 300 && this.still < 0.1; i++) this.run(1 / 60);
     this.thick = 0;
     for (const rope of this.ropes) rope.bed = rope.to.at;

@@ -152,14 +152,13 @@ async function start() {
     const [from, along] = rayTo(spot);
     const depth = hand.depth + (FRONT - hand.depth) * Math.min(1, far / 80);
     world.held.to = add(from, along, (depth - from[2]) / along[2]);
-    world.held.along = along;
   };
 
   type Hand = { spot: Spot; id: number; since: number; x: number; y: number; moved: boolean; depth: number; body: Body; at: Vec; path: { time: number; at: Vec }[] };
   let hand: Hand | undefined;
   const hold = () => {
-    const { body, at, spot } = hand;
-    world.held = { body, on: unturn(body.spin, sub(at, body.at)), at, to: at, along: rayTo(spot)[1] };
+    const { body, at } = hand;
+    world.held = { body, on: unturn(body.spin, sub(at, body.at)), at, to: at };
     stage.dataset.holding = "";
   };
   stage.addEventListener("pointerdown", (event) => {
