@@ -295,19 +295,22 @@ def gate():
 
 
 def eye():
-    # Turns under the clasp and carries the ring. The origin is where the ring rests in it.
+    # Turns under the clasp and carries the ring. The origin is the middle of its hole, which is wide enough
+    # for the ring to slide round in it.
     return [
-        lathe(collar(0.66, 0.93, 0.62, 0.09), "satin", 40),
-        torus(0.45, 0.16, "satin", 40, 16, z=0.29, side_on=True),
+        lathe(collar(0.66, 0.72, 0.41, 0.09), "satin", 40),
+        torus(0.52, 0.15, "satin", 44, 16, side_on=True),
     ]
 
 
 def ring():
-    # Goes through the eye, and rests in it on the inside of its wire.
-    return [torus(1.73, 0.235, "polished", 96, 28, z=-1.495)]
+    # Goes through the eye. The origin is its middle.
+    return [torus(1.73, 0.19, "polished", 96, 28)]
 
 
-def link(w=0.96, h=1.52, d=0.30):
+# A link hangs on the one above it, so from one to the next is its height less both wires. Every opening is wider
+# than the wire in it, or a chain could not bend without cutting through itself.
+def link(w=0.96, h=1.44, d=0.26):
     r, s = (w - d) / 2, (h - d) / 2 - (w - d) / 2
     path = arc(r, 0, pi, 12, z=s) + arc(r, pi, 2 * pi, 12, z=-s)
     return [tube(path, d / 2, "polished", 12, closed=True)]
@@ -315,16 +318,16 @@ def link(w=0.96, h=1.52, d=0.30):
 
 def hoop():
     # The first link of a chain. It is wide enough for the ring to go through.
-    return link(1.02, 1.44, 0.26)
+    return link(1.10, 1.40, 0.24)
 
 
 def fine():
     # The X is light, so its chain is half as heavy as the others.
-    return link(0.56, 0.94, 0.16)
+    return link(0.56, 0.86, 0.16)
 
 
 def finehoop():
-    return link(0.86, 0.94, 0.16)
+    return link(0.86, 0.86, 0.16)
 
 
 def bead():
@@ -370,7 +373,7 @@ def cup():
         (1.44, top - 0.78), (1.60, top - 0.76), (1.65, top - 0.68), (1.65, top - 0.50), (1.60, top - 0.42), (1.50, top - 0.38),
         (1.47, top - 0.30), (1.41, top - 0.02), (1.35, top + 0.04), (1.24, top + 0.04), (1.18, top - 0.02), (1.15, top - 0.10), (0.36, top - 0.12),
     ]
-    eyelet = torus(0.30, 0.12, "cream", 24, 10, z=-0.14)
+    eyelet = torus(0.40, 0.11, "cream", 32, 12, z=-0.10)  # the beads run through it
     post = lathe([(0.34, top - 0.14), (0.30, top + 0.02), (0.17, top + 0.10), (0.15, top + 0.2)], "cream", 20)
     return [lathe(body, "cream"), lathe(sleeve, "kraft"), lathe(lid, "cream"), post, eyelet]
 
@@ -586,13 +589,74 @@ def shade(mesh, normals, tree, rays=72, reach=3.2):
     return seen
 
 
+STEP = 0.0005  # places are rounded to this; the same number is in src/keychain/parts.ts
+ways, points_used, offs = [], [], []
+
+
+def strips(faces):
+    """Walks from triangle to triangle, zigzagging where it can. Gives each one as (way in, a, b, c): in over the last
+    one's edge a-c (0) or c-b (1), so that only c is new, or a fresh start (2)."""
+    owner = {(f[i], f[(i + 1) % 3]): f for f in faces for i in range(3)}
+    left, wait = dict.fromkeys(faces), []
+    while left:
+        way, face = 2, None
+        while wait and face not in left:
+            a, b = wait.pop()
+            face = owner.get((a, b))
+        if face not in left:
+            face = next(iter(left))
+            a, b = face[:2]
+        while face:
+            del left[face]
+            c = next(v for v in face if v not in (a, b))
+            yield way, a, b, c
+            sides = [(0, a, c), (1, c, b)]
+            sides = [side for side in (sides if way == 1 else sides[::-1]) if owner.get(side[1:]) in left]
+            wait += [side[1:] for side in sides[1:]]
+            face = None
+            if sides:
+                way, a, b = sides[0]
+                face = owner[a, b]
+
+
+def pack(faces, values):
+    """Stores a part so that it compresses well: how to walk over its triangles, and how far each new point is from
+    where the ones around it suggest. src/keychain/parts.ts does the same walk to read it."""
+    number, last, known = {}, (0, 0, 0), 0
+
+    def point(v, guess):
+        nonlocal known
+        if v in number:  # used before: how far its number is from the last such one, skipping 0
+            step = number[v] - known
+            points_used.append(step + 1 if step >= 0 else step)
+            known = number[v]
+        else:
+            number[v] = len(number)
+            points_used.append(0)
+            offs.append(values[v] - guess)
+
+    count = 0
+    for way, a, b, c in strips(faces):
+        ways.append(way)
+        if way == 2:
+            point(a, values[last[2]] if number else 0)
+            point(b, values[a])
+            point(c, values[b])
+        else:
+            far = last[0] if way else last[1]
+            point(c, values[a] + values[b] - values[far])
+        last = (a, b, c)
+        count += 1
+    return len(number), count
+
+
 PARTS = {"clasp": clasp, "gate": gate, "eye": eye, "ring": ring, "hoop": hoop, "link": link, "fine": fine, "finehoop": finehoop, "bead": bead, "cord": cord, "crimp": crimp, "github": github, "x": x, "cup": cup, "strap": strap, "face": face}
 names = list(MATERIALS)
-header, streams, column = [], {k: [] for k in ("position", "shade", "material", "index")}, 0
+header, column = [], 0
 for part, build in PARTS.items():
     obj = merge(build())
     obj.name = part
-    modify(obj, "TRIANGULATE")
+    modify(obj, "TRIANGULATE", quad_method="FIXED")  # every square cut the same way, which packs far better
     modify(obj, "EDGE_SPLIT", split_angle=math.radians(58))
     mesh = obj.data
     tree = BVHTree.FromPolygons([v.co for v in mesh.vertices], [p.vertices for p in mesh.polygons])
@@ -611,38 +675,20 @@ for part, build in PARTS.items():
     layer = mesh.color_attributes.new("shade", "FLOAT_COLOR", "POINT")
     for i, a in enumerate(light):
         layer.data[i].color = (a, a, a, 1)
-    # Vertices in the order the triangles use them, which compresses much better.
-    order, faces = {}, []
-    centre = lambda p: (round(p.center.z * 4), round(math.atan2(p.center.x, -p.center.y) * 6))
-    for p in sorted(mesh.polygons, key=lambda p: (slot[p.vertices[0]], centre(p))):
-        faces.append([order.setdefault(v, len(order)) for v in p.vertices])
-    ids = list(order)
-    points = np.array([mesh.vertices[v].co for v in ids])
-    # To the browser's axes: Y up, Z towards the viewer.
-    points = points[:, [0, 2, 1]] * (1, 1, -1)
-    reach = float(np.abs(points).max())
-    q = np.round(points / reach * 16383).astype(np.int32)
-    delta = lambda a: np.diff(a, axis=0, prepend=np.zeros((1,) + a.shape[1:], a.dtype))
-    streams["position"].append(delta(q).T.ravel().astype("<i2"))
-    streams["shade"].append(delta(np.round(np.array([light[v] for v in ids]) * 63).astype(np.int32)).astype("i1"))
-    streams["material"].append(delta(np.array([slot[v] for v in ids], np.int32)).astype("i1"))
-    index = np.array(faces, np.int32)
-    streams["index"].append(delta(index.ravel()).astype("<i2"))
-    header.append({"name": part, "vertices": len(ids), "triangles": len(faces), "scale": round(reach, 5)})
-    print("PART", part, len(ids), len(faces), [round(float(v), 2) for v in points.min(0)], [round(float(v), 2) for v in points.max(0)])
+    points = np.array([v.co for v in mesh.vertices])[:, [0, 2, 1]] * (1, 1, -1)  # to the browser's axes: Y up, Z towards the viewer
+    values = np.round(np.column_stack([points / STEP, np.array(light) * 63, [slot[v] for v in range(len(light))]])).astype(int)
+    vertices, triangles = pack([tuple(p.vertices) for p in mesh.polygons], values)
+    header.append({"name": part, "vertices": vertices, "triangles": triangles})
+    print("PART", part, vertices, triangles, [round(float(v), 2) for v in points.min(0)], [round(float(v), 2) for v in points.max(0)])
     obj.location.x = column
     column += 11 if part in ("github", "x", "cup", "strap", "clasp") else 5
 
 head = json.dumps(header, separators=(",", ":")).encode()
-head += b" " * (-(len(head) + 4) % 4)
 
-
-def split(a):  # low bytes, then high bytes: they compress better apart
-    b = np.frombuffer(a.tobytes(), np.uint8).reshape(-1, a.itemsize)
-    return b.T.tobytes()
-
-
-body = b"".join(split(np.concatenate(streams[k])) for k in ("position", "index", "shade", "material"))
+# Every number is two bytes, small ones first whatever their sign. Low bytes, then high bytes: they compress better apart.
+numbers = np.array(ways + points_used + list(np.array(offs).T.ravel()))
+numbers = np.where(numbers < 0, -2 * numbers - 1, 2 * numbers).astype("<u2")
+body = np.frombuffer(numbers.tobytes(), np.uint8).reshape(-1, 2).T.tobytes()
 with open(os.path.join(OUT, "keychain.bin"), "wb") as f:
     f.write(gzip.compress(len(head).to_bytes(4, "little") + head + body, 9, mtime=0))
 print("SIZE", os.path.getsize(os.path.join(OUT, "keychain.bin")), "TRIANGLES", sum(h["triangles"] for h in header))

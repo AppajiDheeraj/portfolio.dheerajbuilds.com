@@ -9,22 +9,26 @@ type Ball = { at: Vec; r: number };
 const STEP = 1 / 720; // seconds, or close to it
 const GRAVITY = 300; // the size of a real keychain asks for more, but then it is too quick to play with
 const DEPTH = 2.2; // how much harder a charm is kept in front of or behind the others than sideways
+const NUDGE = 330; // the most a charm is pushed towards its place, so it swings back and isn't yanked
 const BOUNCE = 0.2;
 const FRICTION = 0.25;
 const LEAN = 0.055; // radians the clasp tilts easily
 const SETTLE = 7; // extra drag on slow things, so the last sway dies out
 const GRIP = 11000; // the strongest pull of a hand, about eleven times the face's weight
-const THROW = 130; // the fastest a charm can be thrown, so a wild flick can't tangle the chains
-const RUB = 0.45; // how far sideways a chain can be pulled before it slides along the ring
-const SLIDE = 16; // how fast it then slides
-const RETURN = 1.2; // how fast it comes back
-const APART = 0.26; // radians between two chains on the ring
-const FARTHEST = 2.6; // radians from the bottom, where the eye is in the way
+const TAUT = 4000; // and once the chain is tight, as pulling harder would only make it tremble
+const THROW = 130; // the fastest a charm can be thrown, so a wild flick can't push a chain through another
+const RUB = 0.4; // steel on steel: how slanted a chain can pull before it slides along the ring
+const SLIDE = 60; // the fastest it slides
+const APART = 0.16; // radians between two chains on the ring
+const BESIDE = 0.35; // and between a chain and the eye
+const SLANT = 0.74; // how steeply the ring's wire fits through the eye: the sine of the angle
+const CHAFE = 20; // drag on links, as they rub against each other
 const FIRM = 0.3; // how much of the way to the hand a held charm goes in one step
 const PINCH = 60; // how much fingers steady it
 const FACING = 1600; // how hard they keep it facing the viewer
-const PATIENCE = 0.35; // seconds a charm may lie on another one before it passes through
-const GIVE = 0.1; // how far past the end of its chain a charm can be pulled
+const UPRIGHT = 300; // and upright, which a tight chain easily beats
+const AHEAD = 2.8; // how far in front a dropped charm stays
+const NEARBY = 0.5; // things this close are checked for touching, until the next look around
 
 export const add = (a: Vec, b: Vec, k = 1): Vec => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 export const sub = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -65,6 +69,13 @@ export class Body {
     this.centre = centre;
     this.balls = balls.map(({ at, r }) => ({ at: sub(at, centre), r }));
     this.reach = Math.max(0, ...this.balls.map(({ at, r }) => length(at) + r));
+  }
+
+  // Makes it a link: a single ball there.
+  with(r: number, at: Vec) {
+    this.balls = [{ at: [0, 0, 0], r }];
+    this.at = at;
+    return this;
   }
 
   // Where its balls are, measured from its centre. Only worked out again once it has turned.
@@ -127,76 +138,184 @@ export class Body {
 
 type Joint = { a: Body; b: Body; onA: Vec; onB: Vec; max: number; min: number };
 type Contact = { a: Body; b: Body; armA: Vec; armB: Vec; normal: Vec; speed: number };
-type Slide = { r: number; y: number; angle: number }; // a place on a ring: its size, its middle, and how far round from the bottom
-export type Rope = { slide: Slide; rest: number; length: number; nodes: Body[]; from: Body; fromAt: Vec; to: Body; bed?: Vec }; // bed: where the charm rests
+// A ball that can touch things: one of a body's, or the middle of the link from it to the `next` joint.
+type Grain = { body: Body; ball: number; r: number; at: Vec; rope?: Rope; next?: Body };
+// A place on the ring's wire. `angle` is how far round from the bottom, and `at` the same place from the ring's middle.
+type Place = { angle: number; at: Vec };
+export type Rope = {
+  place: Place;
+  length: number;
+  nodes: Body[]; // the joints between its links, or its beads
+  hoop?: Body; // the first joint, which holds on to the ring
+  to: Body;
+  bed: Vec; // where the charm rests
+  front: boolean; // it was dropped in front of the others, and stays there until the way back is clear
+  loop?: { r: number; ring: number; charm: number }; // a closed loop of beads: their size, and which bead is at the ring and at the charm
+};
+// The surface of something solid: how far `p` is from it, and which way is out.
+export type Solid = (p: Vec) => { far: number; out: Vec };
 
-const onRing = ({ r, y, angle }: Slide): Vec => [r * Math.sin(angle), y - r * Math.cos(angle), 0];
+const wrap = (i: number, count: number) => ((i % count) + count) % count;
 
 export class World {
   bodies: Body[] = [];
   joints: Joint[] = [];
   ropes: Rope[] = [];
-  private pairs: [Body, Body][] = [];
-  // Held `on` a point from its centre, by a hand moving from `at` to `to`. It looks the same anywhere `along` the line of sight.
-  held?: { body: Body; on: Vec; at: Vec; to: Vec; along: Vec };
+  // Held `on` a point from its centre, by a hand moving from `at` to `to`.
+  held?: { body: Body; on: Vec; at: Vec; to: Vec };
   anchor: Body; // the clasp: swings from a fixed point, but never far
+  ring: Body;
+  size: { r: number; wire: number }; // of the ring: to the middle of its wire, and half the wire's thickness
+  eye: Place; // where the ring goes through the clasp's eye
   still = 0; // seconds since anything moved
-  private stuck = 0; // seconds a charm has been lying on another one
-  private free = false; // charms may pass through each other
-  private through = new Set<[Body, Body]>(); // those that still do, until they are clear of each other
+  private hole: Vec; // the middle of the eye, on the clasp
+  private solid: Solid; // the clasp's shape
+  private ringSpots: Vec[]; // all round its wire
+  private grains: Grain[] = [];
+  private pairs: [Grain, Grain][] = []; // what may touch
+  private near: [Grain, Grain][] = []; // what is close enough to
   private thick = 0; // extra drag, to settle quickly
   private loose = 0; // seconds since the hand let go
 
-  constructor(anchor: Body, pin: Vec) {
+  constructor(anchor: Body, pin: Vec, solid: Solid, ring: Body, size: { r: number; wire: number }, hole: Vec, room: number) {
     this.anchor = anchor;
-    this.bodies.push(anchor);
+    this.solid = solid;
+    this.ring = ring;
+    this.size = size;
+    this.hole = hole;
+    this.eye = this.place(Math.PI);
+    this.ringSpots = Array.from({ length: 32 }, (_, i) => this.place((i / 16) * Math.PI).at);
+    this.bodies.push(anchor, ring);
     const hook = new Body(Infinity); // too heavy to move
     hook.at = anchor.point(pin);
     this.join(hook, [0, 0, 0], anchor, pin);
+    this.join(anchor, hole, ring, this.eye.at, room);
   }
 
   join(a: Body, onA: Vec, b: Body, onB: Vec, max = 0, min = 0) {
     this.joints.push({ a, b, onA, onB, max, min });
   }
 
-  // Hangs `to` from a ring, `from`, on a chain of `count` links.
-  // `to` starts where it is, with the chain in a straight line. `slack` is how close two links can get.
-  hang(from: Body, slide: Slide, to: Body, count: number, link: number, slack: number, mass: number) {
-    const fromAt = onRing(slide);
-    const nodes: Body[] = [];
-    let last = from;
-    let on = fromAt;
-    const top = from.point(fromAt);
-    const whole = sub(to.point([0, 0, 0]), top);
-    for (let i = 1; i < count; i++) {
-      const node = new Body(mass, undefined, undefined, [{ at: [0, 0, 0], r: 0.3 }]);
-      node.at = add(top, whole, i / count);
-      this.join(last, on, node, [0, 0, 0], link, link * slack);
-      nodes.push(node);
-      last = node;
-      on = [0, 0, 0];
-    }
-    this.join(last, on, to, [0, 0, 0], link, link * slack);
-    this.bodies.push(...nodes, to);
-    this.ropes.push({ slide, rest: slide.angle, length: count * link, nodes, from, fromAt, to });
+  private place(angle: number): Place {
+    return { angle, at: [this.size.r * Math.sin(angle), -this.size.r * Math.cos(angle), 0] };
   }
 
-  // The chains slide along the ring towards where they are pulled, push each other along, and slowly come back.
+  // The way the ring's wire runs there.
+  along({ angle }: Place) {
+    return turn(this.ring.spin, [Math.cos(angle), Math.sin(angle), 0]);
+  }
+
+  // Hangs `to` from the ring on a chain of `count` stiff links, starting in a straight line.
+  // `r` is how thick the chain is, and `first` how long its first link is, from the middle of the ring's wire.
+  hang(angle: number, to: Body, count: number, link: number, r: number, mass: number, first: number) {
+    const place = this.place(angle);
+    const top = this.ring.point(place.at);
+    const whole = sub(to.point([0, 0, 0]), top);
+    const nodes = Array.from({ length: count - 1 }, (_, i) => new Body(mass).with(r, add(top, whole, (i + 1) / count)));
+    this.join(this.ring, place.at, nodes[0], [0, 0, 0], first, first / 2);
+    [...nodes, to].forEach((node, i, all) => {
+      if (i > 0) this.join(all[i - 1], [0, 0, 0], node, [0, 0, 0], link, link * 0.97);
+      if (i > 1) this.join(all[i - 2], [0, 0, 0], node, [0, 0, 0], Infinity, link * 0.8); // two links can't fold flat onto each other
+    });
+    this.tie({ place, length: first + (count - 1) * link, nodes, to, hoop: nodes[0] });
+  }
+
+  // Hangs `to` on a closed loop of beads, which runs through the ring and through the charm's own eyelet.
+  loop(angle: number, to: Body, count: number, link: number, r: number, mass: number) {
+    const place = this.place(angle);
+    const top = add(this.ring.point(place.at), [0, this.size.wire + r, 0]);
+    const whole = sub(to.point([0, 0, 0]), top);
+    const nodes = Array.from({ length: count }, (_, i) => {
+      const side = Math.sin((i / count) * 2 * Math.PI) * 0.4; // one strand in front of the ring, one behind
+      return new Body(mass).with(r, add(add(top, whole, 1 - Math.abs(1 - (2 * i) / count)), [0, 0, side]));
+    });
+    nodes.forEach((node, i) => {
+      this.join(node, [0, 0, 0], nodes[(i + 1) % count], [0, 0, 0], link, link * 0.88);
+      this.join(node, [0, 0, 0], nodes[(i + 2) % count], [0, 0, 0], Infinity, link * 1.4);
+    });
+    this.tie({ place, length: (count * link - Math.PI * (this.size.wire + r)) / 2, nodes, to, loop: { r, ring: 0, charm: count / 2 } });
+  }
+
+  private tie(rope: Pick<Rope, "place" | "length" | "nodes" | "to" | "hoop" | "loop">) {
+    this.bodies.push(...rope.nodes, rope.to);
+    this.ropes.push({ ...rope, bed: rope.to.at, front: false });
+  }
+
+  // Which way a chain pulls on the ring, along its wire and all.
+  pull({ place, nodes, loop }: Rope) {
+    const end = loop ? scale(add(this.bead(nodes, loop.ring - 2), this.bead(nodes, loop.ring + 2)), 0.5) : nodes[0].at;
+    return sub(end, this.ring.point(place.at));
+  }
+
+  // Moves a place along the ring when it is pulled more sideways than friction can hold.
+  private slip(place: Place, pull: Vec, rub: number) {
+    const local = unturn(this.ring.spin, pull);
+    const [c, s] = [Math.cos(place.angle), Math.sin(place.angle)];
+    const across = local[0] * c + local[1] * s;
+    const straight = Math.sqrt(Math.max(0, dot(local, local) - across * across));
+    const over = Math.max(0, Math.abs(across) - rub * straight);
+    place.angle += (Math.sign(across) * Math.min(over, SLIDE * this.tick)) / this.size.r;
+  }
+
+  // The ring slides through the eye, and the chains along the ring. None can get past another.
   private slide() {
-    const { ropes } = this;
-    for (const { slide, rest, nodes, from, fromAt } of ropes) {
-      const pull = unturn(from.spin, sub(nodes[0].at, from.point(fromAt)));
-      const across = (pull[0] * Math.cos(slide.angle) + pull[1] * Math.sin(slide.angle)) / (length(pull) || 1);
-      const loose = Math.sign(across) * Math.max(0, Math.abs(across) - RUB);
-      slide.angle += (loose * SLIDE + (rest - slide.angle) * RETURN) * this.tick;
-      slide.angle = Math.max(-FARTHEST, Math.min(FARTHEST, slide.angle));
+    const { ropes, eye, ring } = this;
+    this.slip(eye, sub(this.anchor.point(this.hole), ring.point(eye.at)), 0.1);
+    for (const rope of ropes) this.slip(rope.place, this.pull(rope), RUB);
+    // Down the row, then back up. The eye is at both ends of it, and wider.
+    const places = ropes.map(({ place }) => place);
+    places.forEach((place, i) => (place.angle = Math.max(place.angle, i ? places[i - 1].angle + APART : eye.angle - 2 * Math.PI + BESIDE)));
+    places.reduceRight((most, place) => (place.angle = Math.min(place.angle, most)) - APART, eye.angle - BESIDE);
+    for (const place of [eye, ...places]) [place.at[0], place.at[1]] = this.place(place.angle).at;
+  }
+
+  // Where a loop is, `at` beads along it.
+  bead(nodes: Body[], at: number) {
+    const i = Math.floor(at);
+    return add(scale(nodes[wrap(i, nodes.length)].at, 1 - (at - i)), nodes[wrap(i + 1, nodes.length)].at, at - i);
+  }
+
+  // Keeps a loop going through a point of `body`, but lets it run through freely. Returns which bead is there now.
+  private thread(nodes: Body[], was: number, body: Body, arm: Vec, room: number) {
+    const goal = add(body.at, arm);
+    let best = was;
+    let nearest = Infinity;
+    const middle = Math.floor(was);
+    for (let i = middle - 1; i <= middle + 1; i++) {
+      const a = nodes[wrap(i, nodes.length)].at;
+      const line = sub(nodes[wrap(i + 1, nodes.length)].at, a);
+      const f = Math.max(0, Math.min(1, dot(sub(goal, a), line) / dot(line, line)));
+      const gap = sub(add(a, line, f), goal);
+      const far = dot(gap, gap);
+      if (far < nearest) [nearest, best] = [far, i + f];
     }
-    for (let i = 1; i < ropes.length; i++) {
-      const [a, b] = [ropes[i - 1].slide, ropes[i].slide];
-      const close = (APART - (b.angle - a.angle)) / 2;
-      if (close > 0) [a.angle, b.angle] = [a.angle - close, b.angle + close];
+    const distance = Math.sqrt(nearest);
+    if (distance > room) {
+      const i = Math.floor(best);
+      const f = best - i;
+      const [a, b] = [nodes[wrap(i, nodes.length)], nodes[wrap(i + 1, nodes.length)]];
+      const way = scale(sub(goal, this.bead(nodes, best)), 1 / distance);
+      const push = (distance - room) / ((1 - f) * (1 - f) * a.light + f * f * b.light + body.ease(arm, way));
+      a.at = add(a.at, way, push * (1 - f) * a.light);
+      b.at = add(b.at, way, push * f * b.light);
+      body.shift(arm, way, -push);
     }
-    for (const { slide, fromAt } of ropes) [fromAt[0], fromAt[1]] = onRing(slide);
+    return wrap(best, nodes.length);
+  }
+
+  private loops() {
+    const { ring, size } = this;
+    for (const rope of this.ropes) {
+      const { place, nodes, to, loop } = rope;
+      if (!loop) continue;
+      // The beads lie on the side of the wire that faces away from the pull.
+      const wire = this.along(place);
+      const all = this.pull(rope);
+      const pull = sub(all, scale(wire, dot(all, wire)));
+      const over = add(turn(ring.spin, place.at), pull, -(size.wire + loop.r) / (length(pull) || 1));
+      loop.ring = this.thread(nodes, loop.ring, ring, over, 0.02);
+      loop.charm = this.thread(nodes, loop.charm, to, to.arm([0, 0, 0]), 0.06);
+    }
   }
 
   private hold({ a, b, onA, onB, max, min }: Joint) {
@@ -212,102 +331,150 @@ export class World {
     b.shift(armB, along, -push);
   }
 
+  // Up the chains, from the charms to the ring.
+  private tighten() {
+    for (let i = this.joints.length - 1; i >= 0; i--) this.hold(this.joints[i]);
+  }
+
+  // The wire is too thick to stand upright in the eye. Past that, the ring has to tip over instead.
+  private slant() {
+    const { ring, eye } = this;
+    const wire = this.along(eye);
+    const up = turn(this.anchor.spin, [0, 1, 0]);
+    const steep = dot(wire, up);
+    if (Math.abs(steep) <= SLANT) return;
+    const axis = cross(wire, up);
+    const over = Math.sign(steep) * (Math.asin(Math.min(1, Math.abs(steep))) - Math.asin(SLANT));
+    ring.rotate(scale(axis, -over / (length(axis) || 1)));
+  }
+
   private grip() {
-    const { body, on, at, along } = this.held;
+    // The hand stays where the pointer is, whatever the ring does. It only pulls less once the chain is tight.
+    const { body, on, at } = this.held;
     const arm = turn(body.spin, on);
-    let goal = at;
     const rope = this.ropes.find(({ to }) => to === body);
-    if (rope) {
-      const top = rope.from.point(rope.fromAt);
-      const reach = rope.length + length(add(on, body.centre)) + GIVE;
-      const line = sub(at, top);
-      if (length(line) > reach) {
-        // Out of reach: move it towards the viewer first, as that keeps it under the cursor.
-        const side = add(line, along, -dot(line, along));
-        const far = length(side);
-        goal = far < reach ? add(add(top, side), along, -Math.sqrt(reach * reach - far * far)) : add(top, side, reach / far);
-      }
-    }
-    const gap = sub(goal, add(body.at, arm));
+    const tight = rope && length(sub(at, this.ring.point(rope.place.at))) > rope.length + length(add(on, body.centre));
+    const gap = sub(at, add(body.at, arm));
     const distance = length(gap);
     if (distance < 1e-6) return;
     const way = scale(gap, 1 / distance);
-    body.shift(arm, way, Math.min((distance * FIRM) / body.ease(arm, way), GRIP * this.tick * this.tick));
+    body.shift(arm, way, Math.min((distance * FIRM) / body.ease(arm, way), (tight ? TAUT : GRIP) * this.tick * this.tick));
   }
 
-  private collide(contacts: Contact[]) {
-    for (const pair of this.pairs) {
-      const [a, b] = pair;
-      const passing = this.through.has(pair);
-      let clear = !this.free;
-      if (!passing && apart(a.at, b.at, a.reach + b.reach)) continue;
-      for (let i = 0; i < a.balls.length; i++) {
-        const middleA = add(a.at, a.ballArms()[i]);
-        const { r } = a.balls[i];
-        if (apart(middleA, b.at, r + b.reach)) continue;
-        for (let j = 0; j < b.balls.length; j++) {
-          const armB = b.ballArms()[j];
-          const room = r + b.balls[j].r;
-          const x = b.at[0] + armB[0] - middleA[0];
-          const y = b.at[1] + armB[1] - middleA[1];
-          const z = b.at[2] + armB[2] - middleA[2];
-          const far = x * x + y * y + z * z;
-          if (far >= room * room || far < 1e-9) continue;
-          const distance = Math.sqrt(far);
-          if (passing) {
-            if (room - distance > 0.1) clear = false;
-            continue;
-          }
-          const normal = scale([x, y, z], 1 / distance);
-          const armA = add(sub(middleA, a.at), normal, r);
-          const touchB = add(armB, normal, -b.balls[j].r);
-          const push = ((room - distance) * 0.6) / (a.ease(armA, normal) + b.ease(touchB, normal));
-          const speed = dot(sub(b.speedAt(touchB), a.speedAt(armA)), normal);
-          a.shift(armA, normal, -push);
-          b.shift(touchB, normal, push);
-          contacts.push({ a, b, armA, armB: touchB, normal, speed });
-        }
-      }
-      if (passing && clear) this.through.delete(pair);
+  private locate() {
+    for (const grain of this.grains) {
+      const { body, next } = grain;
+      grain.at = next ? scale(add(body.at, next.at), 0.5) : body.loose[0] ? add(body.at, body.ballArms()[grain.ball]) : body.at;
     }
   }
 
-  // Lists what can crash into what. Call once everything is hung.
+  // Pushes two bodies out of each other. `normal` points from a to b, and `touch` is where they meet.
+  private part(a: Body, b: Body, normal: Vec, touch: Vec, deep: number, contacts: Contact[]) {
+    const armA = sub(touch, a.at);
+    const armB = sub(touch, b.at);
+    const push = (deep * (a.loose[0] && b.loose[0] ? 0.6 : 0.9)) / (a.ease(armA, normal) + b.ease(armB, normal));
+    const speed = dot(sub(b.speedAt(armB), a.speedAt(armA)), normal);
+    a.shift(armA, normal, -push);
+    b.shift(armB, normal, push);
+    contacts.push({ a, b, armA, armB, normal, speed });
+  }
+
+  private collide(contacts: Contact[]) {
+    const { ring, anchor, size } = this;
+    this.locate();
+    for (const [a, b] of this.near) {
+      const x = b.at[0] - a.at[0], y = b.at[1] - a.at[1], z = b.at[2] - a.at[2];
+      const room = a.r + b.r;
+      const far = x * x + y * y + z * z;
+      if (far >= room * room || far < 1e-9) continue;
+      const distance = Math.sqrt(far);
+      const normal: Vec = [x / distance, y / distance, z / distance];
+      this.part(a.body, b.body, normal, add(a.at, normal, a.r - (room - distance) / 2), room - distance, contacts);
+    }
+    // Everything against the ring's wire.
+    const reach = size.r + size.wire;
+    for (const grain of this.grains) {
+      const { hoop, loop, to } = grain.rope;
+      if (loop ? grain.body !== to : grain.body === hoop) continue; // it hangs on the ring, so it can't also be pushed off it
+      if (apart(grain.at, ring.at, reach + grain.r)) continue;
+      const local = unturn(ring.spin, sub(grain.at, ring.at));
+      const flat = Math.hypot(local[0], local[1]) || 1;
+      const wire: Vec = [(local[0] / flat) * size.r, (local[1] / flat) * size.r, 0];
+      const gap = sub(local, wire);
+      const distance = length(gap);
+      const deep = grain.r + size.wire - distance;
+      if (deep <= 0 || distance < 1e-6) continue;
+      const normal = turn(ring.spin, scale(gap, 1 / distance));
+      this.part(ring, grain.body, normal, add(grain.at, normal, -grain.r), deep, contacts);
+    }
+    // Everything against the clasp, and the ring too.
+    const lowest = anchor.at[1] + this.hole[1] - anchor.centre[1];
+    const block = (body: Body, at: Vec, r: number) => {
+      if (at[1] + r < lowest) return;
+      const { far, out } = this.solid(add(unturn(anchor.spin, sub(at, anchor.at)), anchor.centre));
+      if (far >= r) return;
+      const normal = turn(anchor.spin, out);
+      this.part(anchor, body, normal, add(at, normal, -r), r - far, contacts);
+    };
+    for (const { body, at, r } of this.grains) block(body, at, r);
+    for (const spot of this.ringSpots) block(ring, ring.point(spot), size.wire);
+  }
+
+  // Lists what can touch what. Call once everything is hung.
   ready() {
-    // Joined pieces overlap by design, like links in a chain. So do a chain and what it hangs from.
-    const joined = this.joints.map(({ a, b }) => [a, b]);
-    for (const { nodes, from, to } of this.ropes) joined.push(...nodes.slice(0, 2).map((node) => [node, from]), ...nodes.slice(-2).map((node) => [node, to]));
-    this.pairs = this.bodies.flatMap((a, i) =>
-      this.bodies
-        .slice(i + 1)
-        .filter((b) => (a.loose[0] || b.loose[0]) && !joined.some((pair) => pair.includes(a) && pair.includes(b))) // links ignore each other
-        .map((b): [Body, Body] => [a, b]),
-    );
+    const groups: Grain[][] = [];
+    for (const rope of this.ropes) {
+      const { nodes, to, loop } = rope;
+      const grain = (body: Body, r: number, ball = 0, next?: Body): Grain => ({ body, r, ball, next, rope, at: body.at });
+      const chain = nodes.map((node) => grain(node, node.balls[0].r));
+      // A loop's two sides can touch each other. Other chains count the middle of each link too, so nothing slips between two joints.
+      if (loop) chain.forEach((a, i) => chain.slice(i + 3, i + chain.length - 2).forEach((b) => this.pairs.push([a, b])));
+      else nodes.slice(1).forEach((next, i) => chain.push(grain(nodes[i], next.balls[0].r, 0, next)));
+      groups.push(to.balls.map(({ r }, i) => grain(to, r, i)), chain);
+    }
+    this.grains = groups.flat();
+    groups.forEach((group, i) => {
+      for (const other of groups.slice(i + 1)) for (const a of group) for (const b of other) this.pairs.push([a, b]);
+    });
     // No chain gets longer than all its links together.
-    for (const { from, fromAt, to, length } of this.ropes) this.join(from, fromAt, to, [0, 0, 0], length);
+    for (const { place, to, length } of this.ropes) this.join(this.ring, place.at, to, [0, 0, 0], length);
+  }
+
+  private look() {
+    this.locate();
+    this.near = this.pairs.filter(([a, b]) => !apart(a.at, b.at, a.r + b.r + NEARBY));
   }
 
   private step() {
     const { bodies, anchor } = this;
+    for (const { to, front } of this.ropes) {
+      if (to === this.held?.body) continue;
+      const { x, z, pull } = to.home;
+      const nudge = (off: number) => Math.max(-NUDGE, Math.min(NUDGE, off * pull)) * this.tick;
+      to.speed[0] += nudge(x - to.at[0]);
+      to.speed[2] += nudge(((front ? AHEAD : z) - to.at[2]) * DEPTH);
+    }
     for (const body of bodies) {
       body.speed[1] -= GRAVITY * this.tick;
+      const holding = body === this.held?.body;
       if (body.home) {
-        const { x, z, yaw, pull, twist } = body.home;
-        body.speed[0] += (x - body.at[0]) * pull * this.tick;
-        body.speed[2] += (z - body.at[2]) * pull * (DEPTH + this.stuck * 20) * this.tick;
+        const { yaw, twist } = body.home;
         // The chain untwists, so it ends up facing forward again.
         const front = turn(body.spin, [0, 0, 1]);
-        const off = Math.sin((Math.atan2(front[0], front[2]) - yaw) / 2);
+        const off = Math.sin((Math.atan2(front[0], front[2]) - yaw) / 2) * Math.min(1, 2 * Math.hypot(front[0], front[2]));
         body.turning[1] += (-twist * off - 0.3 * Math.sqrt(twist) * body.turning[1]) * this.tick;
       }
-      if (body === this.held?.body) body.turning = add(body.turning, cross(turn(body.spin, [0, 0, 1]), [0, 0, 1]), FACING * this.tick);
+      if (holding) {
+        body.turning = add(body.turning, cross(turn(body.spin, [0, 0, 1]), [0, 0, 1]), FACING * this.tick);
+        body.turning = add(body.turning, cross(turn(body.spin, [0, 1, 0]), [0, 1, 0]), UPRIGHT * this.tick);
+      }
       if (body === anchor) {
         // The further it tilts, the harder it resists, so it never reaches the 4s beside it.
         const tilt = 2 * Math.hypot(body.spin[0], body.spin[1], body.spin[2]);
         const spring = 1200 * (1 + (tilt / LEAN) ** 4);
         for (const i of [0, 1, 2]) body.turning[i] += (-spring * 2 * body.spin[i] * Math.sign(body.spin[3] || 1) - 40 * body.turning[i]) * this.tick;
       }
-      const drag = this.thick + Math.min(30, Math.max(0, this.loose - 6) * 5) + SETTLE / (1 + dot(body.speed, body.speed)) + (body === this.held?.body ? PINCH : 0);
+      const drag = this.thick + Math.min(30, Math.max(0, this.loose - 6) * 5) + SETTLE / (1 + dot(body.speed, body.speed)) + (holding ? PINCH : 0) + (body.loose[0] ? 0 : CHAFE);
       body.speed = scale(body.speed, 1 - (1.5 + drag) * this.tick);
       body.turning = scale(body.turning, 1 - (2.8 + drag) * this.tick);
       body.was = body.at;
@@ -319,11 +486,13 @@ export class World {
     const contacts: Contact[] = [];
     this.slide();
     if (this.held) this.grip();
-    this.collide(contacts);
-    // Down the chains, then back up: they stretch far less this way.
     for (const joint of this.joints) this.hold(joint);
-    for (let i = this.joints.length - 1; i >= 0; i--) this.hold(this.joints[i]);
+    this.loops();
+    this.tighten();
+    this.slant();
     if (this.held) this.grip();
+    this.collide(contacts);
+    this.tighten(); // last, as a chain never comes apart
 
     for (const body of bodies) {
       body.speed = scale(sub(body.at, body.was), 1 / this.tick);
@@ -339,12 +508,9 @@ export class World {
       const now = dot(slip, normal);
       // Pushing two charms apart must not send them flying, or they'd tremble where they touch.
       const target = speed < -4 ? -BOUNCE * speed : Math.max(0, speed);
-      const ease = a.ease(armA, normal) + b.ease(armB, normal);
-      const push = (target - now) / ease;
-      if (push) {
-        a.kick(armA, normal, -push);
-        b.kick(armB, normal, push);
-      }
+      const push = (target - now) / (a.ease(armA, normal) + b.ease(armB, normal));
+      a.kick(armA, normal, -push);
+      b.kick(armB, normal, push);
       const across = add(slip, normal, -now);
       const sliding = length(across);
       if (sliding > 1e-4) {
@@ -378,38 +544,43 @@ export class World {
     const move = held && scale(sub(held.to, held.at), 1 / steps);
     for (let i = 0; i < steps; i++) {
       if (held) held.at = add(held.at, move);
+      if (i % 3 === 0) this.look();
       this.step();
     }
-    const quick = this.bodies.some((body) => body.loose[0] && length(body.speed) + length(body.turning) * 1.5 > 0.4);
-    // A charm that came to lie on another one is drawn to its own depth until it slides off.
-    // If that takes too long, it may pass through until all are back. Any sooner, and it would get stuck again.
-    const off = Math.max(...this.ropes.map(({ to, bed }) => (bed && to !== this.held?.body ? length(sub(to.at, bed)) : 0)));
-    const lying = this.ropes.some(({ to, bed }) => bed && to !== this.held?.body && length(sub(to.at, bed)) > 1 && length(to.speed) < 4);
-    this.stuck = Math.max(0, Math.min(this.held ? PATIENCE / 2 : PATIENCE, this.stuck + (lying ? seconds : -2 * seconds)));
-    if (this.stuck === PATIENCE) this.through = new Set(this.pairs);
-    this.free = this.stuck === PATIENCE || (this.free && off > 1);
+    const quick = this.bodies.some((body) => length(body.speed) + length(body.turning) * 1.5 > (body.loose[0] ? 0.4 : 1.5));
+    for (const rope of this.ropes) {
+      const { to, bed } = rope;
+      if (to === this.held?.body) rope.front = to.at[2] > to.home.z + 1;
+      else if (rope.front && length([to.at[0] - bed[0], to.at[1] - bed[1], 0]) < 1.5)
+        rope.front = this.ropes.some((other) => other !== rope && covers(to, other.to));
+    }
     // Whatever still trembles after a while is brought to rest, so the page can stop drawing.
     this.loose = this.held ? 0 : this.loose + seconds;
-    this.still = this.held || (this.loose < 10 && (quick || lying || this.free)) ? 0 : this.still + seconds;
+    this.still = this.held || (this.loose < 10 && quick) ? 0 : this.still + seconds;
   }
 
-  // Where everything is, as one list of numbers: every body's place and spin, then every chain's angle on the ring.
+  // Where everything is, as one list of numbers: every body's place and spin, then where the chains and the eye hold the ring.
   pose() {
-    return [...this.bodies.flatMap(({ at, spin }) => [...at, ...spin]), ...this.ropes.map(({ slide }) => slide.angle)].map((n) => +n.toFixed(4));
+    const bodies = this.bodies.flatMap(({ at, spin, loose }) => (loose[0] ? [...at, ...spin] : at)); // a link has no spin
+    const places = this.ropes.flatMap(({ place, loop }) => (loop ? [place.angle, loop.ring, loop.charm] : [place.angle]));
+    return [...bodies, ...places, this.eye.angle].map((n) => +n.toFixed(4));
   }
 
   // Puts everything there, at rest.
   take(pose: number[]) {
-    this.bodies.forEach((body, i) => {
-      const [x, y, z, ...spin] = pose.slice(i * 7, i * 7 + 7);
-      body.at = [x, y, z];
-      body.spin = spin as Quat;
-    });
-    this.ropes.forEach((rope, i) => {
-      rope.slide.angle = pose[this.bodies.length * 7 + i];
-      [rope.fromAt[0], rope.fromAt[1]] = onRing(rope.slide);
-      rope.bed = rope.to.at;
-    });
+    let i = 0;
+    const next = () => pose[i++];
+    for (const body of this.bodies) {
+      body.at = [next(), next(), next()];
+      if (body.loose[0]) body.spin = [next(), next(), next(), next()];
+    }
+    for (const rope of this.ropes) {
+      const { place, loop, to } = rope;
+      rope.bed = to.at;
+      Object.assign(place.at, this.place((place.angle = next())).at);
+      if (loop) [loop.ring, loop.charm] = [next(), next()];
+    }
+    Object.assign(this.eye.at, this.place((this.eye.angle = next())).at);
   }
 
   // Straight to where everything comes to rest.
@@ -418,8 +589,19 @@ export class World {
     this.loose = 0;
     this.thick = 8;
     this.still = 0;
-    for (let i = 0; i < 240 && this.still < 0.1; i++) this.run(1 / 60);
+    for (const rope of this.ropes) rope.front = false;
+    for (let i = 0; i < 300 && this.still < 0.1; i++) this.run(1 / 60);
     this.thick = 0;
-    for (const rope of this.ropes) rope.bed ??= rope.to.at;
+    for (const rope of this.ropes) rope.bed = rope.to.at;
   }
 }
+
+// Whether one is in front of the other, or behind it.
+const covers = (a: Body, b: Body) =>
+  a.balls.some((one, i) => {
+    const at = add(a.at, a.ballArms()[i]);
+    return b.balls.some((other, j) => {
+      const gap = sub(add(b.at, b.ballArms()[j]), at);
+      return Math.hypot(gap[0], gap[1]) < (one.r + other.r) * 0.8;
+    });
+  });

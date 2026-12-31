@@ -23,7 +23,11 @@ To look at the parts in Blender, put `BLEND_DIR=/full/path/to/a/folder` in front
 | Colors, steel and light | `look` and `light` in `src/keychain/scene.ts` |
 | Weight, chain length, where a charm rests | `src/keychain/charms.ts` |
 | Gravity, bounce, how fast it settles | `src/keychain/physics.ts` |
+| How easily chains slide on the ring | `src/keychain/physics.ts` (`RUB`) |
+| How links and cord follow their chain | `src/keychain/links.ts` |
 | How the clasp's gate opens and snaps shut | `src/keychain/gate.ts` |
 | Links and labels | `src/pages/404.astro` |
+
+The physics needs some sizes from the models: the ring (`RING`), the eye (`EYE`, `HOLE`) and the clasp (`steel`) in `src/keychain/charms.ts`. Change both together, and keep every opening wider than what goes through it.
 
 `geist.ttf` is [Geist](https://github.com/vercel/geist-font), under the SIL Open Font License. It is only used here, for the strap.

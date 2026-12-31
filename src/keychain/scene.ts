@@ -3,8 +3,9 @@
 import { Camera, Geometry, Mesh, Program, Renderer, Texture, Transform } from "ogl";
 import { charms, clasp, EYE, ring } from "./charms";
 import { PIN } from "./gate";
+import { across, clamp, type Cord, cordOf, curve, type Frame, framesOf, overRing, strand, unit } from "./links";
 import type { Shape } from "./parts";
-import { add, type Body, cross, dot, length, type Quat, scale, sub, turn, unturn, type Vec, type World } from "./physics";
+import { add, type Body, cross, length, type Quat, scale, sub, turn, unturn, type Vec, type World } from "./physics";
 
 const DISTANCE = 70; // from the camera to the page
 const PRESSED = 0.97; // how small a pressed charm gets, like the site's buttons
@@ -218,8 +219,8 @@ export class Scene {
     gl.clearColor(0, 0, 0, 0);
     this.camera = new Camera(gl, { near: 40, far: 110 });
 
-    charms.forEach(({ body }, owner) => {
-      for (const { at, r } of simplify(body)) this.outline.push({ body, at, r, owner });
+    charms.forEach(({ body, shade }, owner) => {
+      for (const { at, r } of shade) this.outline.push({ body, at: sub(at, body.centre), r, owner });
     });
     const define = (source: string) =>
       source
@@ -269,41 +270,43 @@ export class Scene {
       basis(mesh, add(add(clasp.point(PIN), x, -PIN[0]), y, -PIN[1]), x, y, z);
     });
     solid("ring", ring, RING);
-    this.add("eye", -1, (mesh) => {
-      const [at, top] = [clasp.point(EYE), clasp.point([0, EYE[1] + 1, 0])];
-      along(mesh, add(at, sub(top, at)), sub(at, sub(top, at)), 0, 1, ring, 0);
-    });
-    charms.forEach(({ name, body, kind, links, link }, owner) => {
+    // The eye turns with the ring, so the ring's wire goes straight through it.
+    this.add("eye", -1, (mesh) => lay(mesh, clasp.point(EYE), turn(clasp.spin, [0, 1, 0]), world.along(world.eye)));
+    charms.forEach(({ name, body, kind, links }, owner) => {
       solid(name, body, owner);
-      if (kind === "chain" || kind === "fine") {
+      const rope = world.ropes[owner];
+      if (kind === "beads") {
+        rope.nodes.forEach((bead, i) =>
+          this.add("bead", -1, (mesh) => lay(mesh, bead.at, sub(rope.nodes[(i || links) - 1].at, rope.nodes[(i + 1) % links].at), [1, 0, 0])),
+        );
+      } else if (kind === "cord") {
+        // Two strands, from round the ring to the eyelet. Cord stretches a little, from pieces of 0.36.
+        const piece = (path: (cord: Cord, step: number) => Vec, a: number, b: number) =>
+          this.add("cord", -1, (mesh) => {
+            const [from, to] = [path(this.cord!, a), path(this.cord!, b)];
+            lay(mesh, scale(add(from, to), 0.5), sub(from, to), this.cord!.wire, length(sub(to, from)) / 0.36);
+          });
+        const over = 8, down = 9;
+        for (let i = 0; i < over; i++) piece(overRing, (i / over) * Math.PI, ((i + 1) / over) * Math.PI);
+        for (const side of [-1, 1]) for (let i = 0; i < down; i++) piece((cord, t) => strand(cord, t, side), i / down, (i + 1) / down);
+        this.add("crimp", -1, (mesh) => {
+          const [a, b] = [0.42, 0.7].map((t) => curve(this.cord!.points, t));
+          lay(mesh, scale(add(a, b), 0.5), sub(a, b), this.cord!.wire);
+        });
+      } else {
         const [first, rest] = kind === "chain" ? ["hoop", "link"] : ["finehoop", "fine"];
+        let chain: Frame[] = [];
+        let twist = 0;
         for (let i = 0; i < links; i++)
           this.add(i ? rest : first, -1, (mesh) => {
-            const points = this.lines[owner];
-            const quarter = i % 2 ? 0 : Math.PI / 2;
-            along(mesh, points[i], points[i + 1], quarter + 0.1 * Math.sin(i * 7), 1, i ? body : ring, i ? 1.2 : 0); // the first one straddles the ring
+            if (!i) [chain, twist] = framesOf(world, rope, twist);
+            const { at, x, y, z } = chain[i];
+            basis(mesh, at, x, y, z);
           });
-      } else {
-        // Two strands, from round the ring to the eyelet.
-        const beads = kind === "beads";
-        const spread = beads ? strandsOfBeads : strandsOfCord;
-        // The piece from step `i` to the next, on a path. Beads keep their shape, but cord stretches from `long`.
-        const piece = (i: number, long: number, path: (points: Vec[], step: number) => Vec) =>
-          this.add(beads ? "bead" : "cord", -1, (mesh) => {
-            const [a, b] = [i, i + 1].map((step) => path(this.lines[owner], step));
-            along(mesh, a, b, 0, beads ? 1 : length(sub(b, a)) / long, body);
-          });
-        // Over the ring's wire, from the front strand to the back one.
-        const steps = beads ? 3 : 8;
-        for (let i = 0; i < steps; i++) piece(i, 0.36, (points, step) => over(points, (step / steps) * Math.PI, spread));
-        const count = Math.round((links * link) / (beads ? 0.44 : 0.4));
-        for (const side of [-1, 1])
-          for (let i = 0; i < count - (beads && side > 0 ? 1 : 0); i++) // both strands end in the same bead
-            piece(i, 0.42, (points, step) => strand(points, step / count, side, spread));
-        if (!beads) this.add("crimp", -1, (mesh) => along(mesh, curve(this.lines[owner], 0.42), curve(this.lines[owner], 0.7), 0, 1, body));
       }
     });
   }
+  private cord?: Cord;
 
   // Wait for this before drawing.
   ready() {
@@ -323,8 +326,6 @@ export class Scene {
     if (name === "strap") this.strap = bend;
   }
   private strap: number[] = [0, 0];
-
-  private lines: Vec[][] = []; // each chain's joints, from the ring to the charm
 
   // Lines the scene up with the page: `x, y` is the clasp's origin in CSS pixels, `unit` the size of one unit.
   resize(width: number, height: number, x: number, y: number, unit: number, dark: boolean) {
@@ -358,8 +359,7 @@ export class Scene {
       const p = add(body.at, turn(body.spin, at));
       this.program.uniforms.balls.value[i] = [...p, r];
     });
-    this.lines = this.world.ropes.map(({ nodes, from, fromAt, to }) => [from.point(fromAt), ...nodes.map((node) => node.at), to.point([0, 0, 0])]);
-    this.program.uniforms.touch.value = [...this.lines.map(([top]) => top), clasp.point(EYE)];
+    this.program.uniforms.touch.value = [...this.world.ropes.map(({ place }) => ring.point(place.at)), clasp.point(EYE)];
 
     // The shadow only covers the charms and as far as it fades, as every pixel of it takes work.
     const balls = this.program.uniforms.balls.value as number[][];
@@ -377,19 +377,10 @@ export class Scene {
     this.strap[0] = this.bend[0];
     this.strap[1] = this.bend[2];
 
+    this.cord = cordOf(this.world, this.world.ropes[charms.findIndex(({ kind }) => kind === "cord")]);
     for (const place of this.places) place();
     this.renderer.render({ scene: this.root, camera: this.camera, sort: false });
   }
-}
-
-const clamp = (value: number, most: number) => Math.max(-most, Math.min(most, value));
-
-// Fewer, bigger balls for shading than for crashes.
-function simplify(body: Body) {
-  if (body.balls.length <= 4) return body.balls;
-  const tall = body.reach > 5;
-  const parts = tall ? [-1.2, -3.2, -5.2, -7.2, -9].map((y) => ({ at: sub([0, y, 0], body.centre), r: 0.95 })) : [{ at: [0, 0, 0] as Vec, r: body.reach * 0.72 }];
-  return parts;
 }
 
 function basis(mesh: Mesh, at: Vec, x: Vec, y: Vec, z: Vec, stretch = 1) {
@@ -401,46 +392,9 @@ function put(mesh: Mesh, at: Vec, spin: Quat, size: number) {
   basis(mesh, at, turn(spin, [size, 0, 0]), turn(spin, [0, size, 0]), turn(spin, [0, 0, size]));
 }
 
-// Lays a part between two points, turned by `twist` around that line. It faces where the charm does, but `ahead` keeps it towards the viewer.
-function along(mesh: Mesh, a: Vec, b: Vec, twist: number, stretch: number, charm: Body, ahead = 1.2) {
-  const line = sub(a, b);
-  const y = scale(line, 1 / (length(line) || 1));
-  let front = add(turn(charm.spin, [0, 0, 1]), [0, 0, ahead]);
-  front = sub(front, scale(y, dot(front, y)));
-  const z = scale(front, 1 / (length(front) || 1));
-  const x = cross(y, z);
-  const [c, s] = [Math.cos(twist), Math.sin(twist)];
-  basis(mesh, scale(add(a, b), 0.5), add(scale(x, c), z, s), y, add(scale(z, c), x, -s), stretch);
-}
-
-// A smooth curve through the joints, t from 0 to 1.
-function curve(points: Vec[], t: number): Vec {
-  const place = Math.min(0.99999, Math.max(0, t)) * (points.length - 1);
-  const i = Math.floor(place);
-  const f = place - i;
-  const [p0, p1, p2, p3] = [points[Math.max(0, i - 1)], points[i], points[i + 1], points[Math.min(points.length - 1, i + 2)]];
-  return [0, 1, 2].map((k) => 0.5 * (2 * p1[k] + (p2[k] - p0[k]) * f + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * f * f + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * f ** 3)) as Vec;
-}
-
-// How far each strand is from the middle: sideways, and to the front.
-type Spread = (t: number) => [number, number];
-const strandsOfBeads: Spread = (t) => [0.34 * Math.sin(Math.PI * Math.min(1, t * 1.05)) ** 0.7, 0.47 * Math.max(0, 1 - t * 6)];
-const strandsOfCord: Spread = (t) => (t < 0.5 ? [0.13 + 0.16 * Math.sin(t * 2 * Math.PI), 0.4 * Math.max(0, 1 - t * 5)] : [0.13 + 0.1 * Math.sin((t - 0.5) * 2 * Math.PI), 0.2 * Math.max(0, t * 8 - 7)]);
-function strand(points: Vec[], t: number, side: number, spread: Spread): Vec {
-  const [across, front] = spread(t);
-  const a = curve(points, t);
-  const b = curve(points, t + 0.01);
-  const d = sub(b, a);
-  const n = Math.hypot(d[0], d[1]) || 1;
-  return add(a, [(-d[1] / n) * across * side, (d[0] / n) * across * side, front * side]);
-}
-
-// The part of a cord that goes over the ring, from the front (0) to the back (π).
-function over(points: Vec[], angle: number, spread: Spread): Vec {
-  const [across, front] = spread(0);
-  const up = sub(points[0], points[1]);
-  const n = Math.hypot(up[0], up[1]) || 1;
-  const [x, y] = [up[0] / n, up[1] / n];
-  const [c, s] = [Math.cos(angle), front * Math.sin(angle)];
-  return add(points[0], [x * s + y * across * c, y * s - x * across * c, front * c]);
+// Lays a part along `up`, turned so that its own X runs along `side`.
+function lay(mesh: Mesh, at: Vec, up: Vec, side: Vec, stretch = 1) {
+  const y = unit(up);
+  const x = across(side, y);
+  basis(mesh, at, x, y, cross(x, y), stretch);
 }
