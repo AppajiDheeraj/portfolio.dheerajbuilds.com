@@ -1,10 +1,11 @@
 // Draws the keychain. The light is a photographer's tent, written as maths: bright cards on both sides
 // and above, with a dark gap in the middle that gives round steel its black line.
 import { Camera, Geometry, Mesh, Program, Renderer, Texture, Transform } from "ogl";
-import { charms, clasp, EYE, ring, RING as WIRE } from "./charms";
+import { charms, clasp, EYE, ring } from "./charms";
 import { PIN } from "./gate";
+import { across, clamp, type Cord, cordOf, curve, type Frame, framesOf, overRing, strand, unit } from "./links";
 import type { Shape } from "./parts";
-import { add, type Body, cross, dot, length, type Quat, scale, sub, turn, unturn, type Vec, type Rope, type World } from "./physics";
+import { add, type Body, cross, length, type Quat, scale, sub, turn, unturn, type Vec, type World } from "./physics";
 
 const DISTANCE = 70; // from the camera to the page
 const PRESSED = 0.97; // how small a pressed charm gets, like the site's buttons
@@ -270,42 +271,27 @@ export class Scene {
     });
     solid("ring", ring, RING);
     // The eye turns with the ring, so the ring's wire goes straight through it.
-    this.add("eye", -1, (mesh) => {
-      const up = turn(clasp.spin, [0, 1, 0]);
-      const x = across(world.along(world.eye), up);
-      basis(mesh, clasp.point(EYE), x, up, cross(x, up));
-    });
+    this.add("eye", -1, (mesh) => lay(mesh, clasp.point(EYE), turn(clasp.spin, [0, 1, 0]), world.along(world.eye)));
     charms.forEach(({ name, body, kind, links }, owner) => {
       solid(name, body, owner);
       const rope = world.ropes[owner];
       if (kind === "beads") {
         rope.nodes.forEach((bead, i) =>
-          this.add("bead", -1, (mesh) => {
-            const [before, after] = [links - 1, 1].map((k) => rope.nodes[(i + k) % links].at);
-            const y = unit(sub(before, after));
-            const x = across([1, 0, 0], y);
-            basis(mesh, bead.at, x, y, cross(x, y));
-          }),
+          this.add("bead", -1, (mesh) => lay(mesh, bead.at, sub(rope.nodes[(i || links) - 1].at, rope.nodes[(i + 1) % links].at), [1, 0, 0])),
         );
       } else if (kind === "cord") {
-        // Two strands, from round the ring to the eyelet. Cord stretches a little from its length of 0.42.
+        // Two strands, from round the ring to the eyelet. Cord stretches a little, from pieces of 0.36.
         const piece = (path: (cord: Cord, step: number) => Vec, a: number, b: number) =>
           this.add("cord", -1, (mesh) => {
             const [from, to] = [path(this.cord!, a), path(this.cord!, b)];
-            const y = unit(sub(from, to));
-            const x = across(this.cord!.wire, y);
-            basis(mesh, scale(add(from, to), 0.5), x, y, cross(x, y), length(sub(to, from)) / 0.36);
+            lay(mesh, scale(add(from, to), 0.5), sub(from, to), this.cord!.wire, length(sub(to, from)) / 0.36);
           });
         const over = 8, down = 9;
         for (let i = 0; i < over; i++) piece(overRing, (i / over) * Math.PI, ((i + 1) / over) * Math.PI);
         for (const side of [-1, 1]) for (let i = 0; i < down; i++) piece((cord, t) => strand(cord, t, side), i / down, (i + 1) / down);
-        this.places.push(() => (this.cord = cordOf(world, rope))); // before its pieces are placed again
-        this.places.unshift(this.places.pop()!);
         this.add("crimp", -1, (mesh) => {
-          const [a, b] = [curve(this.cord!.points, 0.42), curve(this.cord!.points, 0.7)];
-          const y = unit(sub(a, b));
-          const x = across(this.cord!.wire, y);
-          basis(mesh, scale(add(a, b), 0.5), x, y, cross(x, y));
+          const [a, b] = [0.42, 0.7].map((t) => curve(this.cord!.points, t));
+          lay(mesh, scale(add(a, b), 0.5), sub(a, b), this.cord!.wire);
         });
       } else {
         const [first, rest] = kind === "chain" ? ["hoop", "link"] : ["finehoop", "fine"];
@@ -391,12 +377,11 @@ export class Scene {
     this.strap[0] = this.bend[0];
     this.strap[1] = this.bend[2];
 
+    this.cord = cordOf(this.world, this.world.ropes[charms.findIndex(({ kind }) => kind === "cord")]);
     for (const place of this.places) place();
     this.renderer.render({ scene: this.root, camera: this.camera, sort: false });
   }
 }
-
-const clamp = (value: number, most: number) => Math.max(-most, Math.min(most, value));
 
 function basis(mesh: Mesh, at: Vec, x: Vec, y: Vec, z: Vec, stretch = 1) {
   mesh.matrix.set(x[0], x[1], x[2], 0, y[0] * stretch, y[1] * stretch, y[2] * stretch, 0, z[0], z[1], z[2], 0, at[0], at[1], at[2], 1);
@@ -407,86 +392,9 @@ function put(mesh: Mesh, at: Vec, spin: Quat, size: number) {
   basis(mesh, at, turn(spin, [size, 0, 0]), turn(spin, [0, size, 0]), turn(spin, [0, 0, size]));
 }
 
-const unit = (v: Vec) => scale(v, 1 / (length(v) || 1));
-
-// The part of `v` that is square to `y`, one unit long.
-function across(v: Vec, y: Vec): Vec {
-  const left = sub(v, scale(y, dot(v, y)));
-  if (length(left) > 0.05) return unit(left);
-  const other: Vec = Math.abs(y[2]) < 0.8 ? [0, 0, 1] : [1, 0, 0];
-  return unit(sub(other, scale(y, dot(other, y))));
-}
-
-// Where each link of a chain is, and which way it is turned. The first one goes through the ring, each next one is
-// a quarter turn further, and the last one goes through the charm's eyelet. The links share what twist is left.
-type Frame = { at: Vec; x: Vec; y: Vec; z: Vec };
-function framesOf(world: World, { place, nodes, to }: Rope, was: number): [Frame[], number] {
-  const wire = world.along(place);
-  const from = ring.point(place.at);
-  const down = sub(nodes[0].at, from);
-  // A hoop rests on the far side of the wire.
-  const points = [add(from, unit(sub(down, scale(wire, dot(down, wire)))), -WIRE.wire), ...nodes.map((node) => node.at), to.point([0, 0, 0])];
-  const count = points.length - 1;
-  const ups = Array.from({ length: count }, (_, i) => unit(sub(points[i], points[i + 1])));
-  // Each link's hole, before it is twisted.
-  let hole = wire;
-  const holes = ups.map((y, i) => (hole = i ? cross(y, across(hole, y)) : across(hole, y)));
-  const goal = across(turn(to.spin, [1, 0, 0]), ups[count - 1]);
-  const last = holes[count - 1];
-  const left = Math.atan2(dot(cross(last, goal), ups[count - 1]), dot(last, goal));
-  // A link looks the same after half a turn. The twist follows the charm as it spins, until it is too much.
-  const near = Math.abs(was) > 2.8 ? 0 : was;
-  const twist = left + Math.round((near - left) / Math.PI) * Math.PI;
-  const frames = ups.map((y, i): Frame => {
-    const angle = (twist * i) / (count - 1);
-    const z = add(scale(holes[i], Math.cos(angle)), cross(y, holes[i]), Math.sin(angle));
-    return { at: scale(add(points[i], points[i + 1]), 0.5), x: cross(y, z), y, z };
-  });
-  return [frames, twist];
-}
-
-// A smooth curve through the joints, t from 0 to 1.
-function curve(points: Vec[], t: number): Vec {
-  const place = Math.min(0.99999, Math.max(0, t)) * (points.length - 1);
-  const i = Math.floor(place);
-  const f = place - i;
-  const [p0, p1, p2, p3] = [points[Math.max(0, i - 1)], points[i], points[i + 1], points[Math.min(points.length - 1, i + 2)]];
-  return [0, 1, 2].map((k) => 0.5 * (2 * p1[k] + (p2[k] - p0[k]) * f + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * f * f + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * f ** 3)) as Vec;
-}
-
-// The cord: its middle line, the way the ring's wire runs through its top, and the way through the eyelet at its end.
-type Cord = { points: Vec[]; wire: Vec; pull: Vec; eyelet: Vec };
-const THICK = 0.155; // half the cord
-function cordOf(world: World, { place, nodes, to }: Rope): Cord {
-  const wire = world.along(place);
-  const from = ring.point(place.at);
-  const down = sub(nodes[0].at, from);
-  const eyelet = turn(to.spin, [0, 0, 1]);
-  return { points: [from, ...nodes.map((node) => node.at), to.point([0, 0, 0])], wire, pull: unit(sub(down, scale(wire, dot(down, wire)))), eyelet };
-}
-
-const smooth = (from: number, to: number, t: number) => {
-  const f = clamp((t - from) / (to - from) - 0.5, 0.5) + 0.5;
-  return f * f * (3 - 2 * f);
-};
-
-// One of its two strands, t from the ring (0) to the eyelet (1). They pass the wire on both sides, open up into a loop,
-// meet in the crimp, and pass the eyelet on both sides.
-function strand({ points, wire, eyelet, pull }: Cord, t: number, side: number): Vec {
-  const at = curve(points, t);
-  if (!t) return add(at, cross(wire, pull), side * (WIRE.wire + THICK));
-  const y = unit(sub(curve(points, t - 0.02), curve(points, t + 0.02)));
-  const round = across(cross(wire, y), y); // off the wire
-  const flat = across(wire, y); // the loops face the viewer
-  const through = across(eyelet, y);
-  const top = (WIRE.wire + THICK) * (1 - smooth(0.02, 0.22, t));
-  const end = 0.2 * smooth(0.86, 1, t);
-  const open = 0.13 + 0.16 * Math.sin(Math.PI * Math.min(1, t / 0.4)) + 0.1 * Math.sin(Math.PI * Math.max(0, (t - 0.72) / 0.28)); // tight in the crimp
-  return add(add(add(at, round, -side * top), flat, side * open * smooth(0, 0.15, t) * (1 - 0.6 * smooth(0.9, 1, t))), through, side * end);
-}
-
-// The part of the cord that goes over the ring's wire, from one strand (0) to the other (π).
-function overRing({ points, wire, pull }: Cord, angle: number): Vec {
-  const r = WIRE.wire + THICK;
-  return add(add(points[0], cross(wire, pull), r * Math.cos(angle)), pull, -r * Math.sin(angle));
+// Lays a part along `up`, turned so that its own X runs along `side`.
+function lay(mesh: Mesh, at: Vec, up: Vec, side: Vec, stretch = 1) {
+  const y = unit(up);
+  const x = across(side, y);
+  basis(mesh, at, x, y, cross(x, y), stretch);
 }

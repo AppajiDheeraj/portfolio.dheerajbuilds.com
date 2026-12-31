@@ -24,6 +24,7 @@ To look at the parts in Blender, put `BLEND_DIR=/full/path/to/a/folder` in front
 | Weight, chain length, where a charm rests | `src/keychain/charms.ts` |
 | Gravity, bounce, how fast it settles | `src/keychain/physics.ts` |
 | How easily chains slide on the ring, and how a caught charm gets free | `src/keychain/physics.ts` (`RUB`, `PATIENCE`) |
+| How links and cord follow their chain | `src/keychain/links.ts` |
 | How the clasp's gate opens and snaps shut | `src/keychain/gate.ts` |
 | Links and labels | `src/pages/404.astro` |
 
