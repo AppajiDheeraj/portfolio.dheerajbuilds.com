@@ -41,7 +41,7 @@ export const charms = [
     body: new Body(1, [3.8, 3.9, 0.8], [0.3, -2.36, 0], [...line(6, [-0.2, -0.8], [2.5, -4], 0.45), ...line(6, [2.7, -0.7], [-0.4, -4.05], 0.33)]),
     shade: [ball(0.3, -2.36, 2)],
     angle: 30, links: 4, link: 0.54, r: 0.2, kind: "fine",
-    start: [0.8, -12.4, 1.6] as Vec, // near where it settles
+    start: [1.1, -12, 2.2] as Vec, // near where it settles
     home: { x: 1.1, z: 1.9, yaw: -0.1, pull: 86, twist: 700 },
   },
   {

@@ -410,7 +410,7 @@ export class World {
     // Everything against the clasp, and the ring too.
     const lowest = anchor.at[1] + this.hole[1] - anchor.centre[1];
     const block = (body: Body, at: Vec, r: number) => {
-      if (at[1] - r < lowest) return;
+      if (at[1] + r < lowest) return;
       const { far, out } = this.solid(add(unturn(anchor.spin, sub(at, anchor.at)), anchor.centre));
       if (far >= r) return;
       const normal = turn(anchor.spin, out);
