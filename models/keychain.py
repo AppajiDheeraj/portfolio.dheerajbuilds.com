@@ -295,19 +295,22 @@ def gate():
 
 
 def eye():
-    # Turns under the clasp and carries the ring. The origin is where the ring rests in it.
+    # Turns under the clasp and carries the ring. The origin is the middle of its hole, which is wide enough
+    # for the ring to slide round in it.
     return [
-        lathe(collar(0.66, 0.93, 0.62, 0.09), "satin", 40),
-        torus(0.45, 0.16, "satin", 40, 16, z=0.29, side_on=True),
+        lathe(collar(0.66, 0.72, 0.41, 0.09), "satin", 40),
+        torus(0.52, 0.15, "satin", 44, 16, side_on=True),
     ]
 
 
 def ring():
-    # Goes through the eye, and rests in it on the inside of its wire.
-    return [torus(1.73, 0.235, "polished", 96, 28, z=-1.495)]
+    # Goes through the eye. The origin is its middle.
+    return [torus(1.73, 0.19, "polished", 96, 28)]
 
 
-def link(w=0.96, h=1.52, d=0.30):
+# A link hangs on the one above it, so from one to the next is its height less both wires. Every opening is wider
+# than the wire in it, or a chain could not bend without cutting through itself.
+def link(w=0.96, h=1.44, d=0.26):
     r, s = (w - d) / 2, (h - d) / 2 - (w - d) / 2
     path = arc(r, 0, pi, 12, z=s) + arc(r, pi, 2 * pi, 12, z=-s)
     return [tube(path, d / 2, "polished", 12, closed=True)]
@@ -315,16 +318,16 @@ def link(w=0.96, h=1.52, d=0.30):
 
 def hoop():
     # The first link of a chain. It is wide enough for the ring to go through.
-    return link(1.02, 1.44, 0.26)
+    return link(1.10, 1.40, 0.24)
 
 
 def fine():
     # The X is light, so its chain is half as heavy as the others.
-    return link(0.56, 0.94, 0.16)
+    return link(0.56, 0.86, 0.16)
 
 
 def finehoop():
-    return link(0.86, 0.94, 0.16)
+    return link(0.86, 0.86, 0.16)
 
 
 def bead():
@@ -370,7 +373,7 @@ def cup():
         (1.44, top - 0.78), (1.60, top - 0.76), (1.65, top - 0.68), (1.65, top - 0.50), (1.60, top - 0.42), (1.50, top - 0.38),
         (1.47, top - 0.30), (1.41, top - 0.02), (1.35, top + 0.04), (1.24, top + 0.04), (1.18, top - 0.02), (1.15, top - 0.10), (0.36, top - 0.12),
     ]
-    eyelet = torus(0.30, 0.12, "cream", 24, 10, z=-0.14)
+    eyelet = torus(0.40, 0.11, "cream", 32, 12, z=-0.10)  # the beads run through it
     post = lathe([(0.34, top - 0.14), (0.30, top + 0.02), (0.17, top + 0.10), (0.15, top + 0.2)], "cream", 20)
     return [lathe(body, "cream"), lathe(sleeve, "kraft"), lathe(lid, "cream"), post, eyelet]
 
