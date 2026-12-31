@@ -589,13 +589,74 @@ def shade(mesh, normals, tree, rays=72, reach=3.2):
     return seen
 
 
+STEP = 0.0005  # places are rounded to this; the same number is in src/keychain/parts.ts
+ways, points_used, offs = [], [], []
+
+
+def strips(faces):
+    """Walks from triangle to triangle, zigzagging where it can. Gives each one as (way in, a, b, c): in over the last
+    one's edge a-c (0) or c-b (1), so that only c is new, or a fresh start (2)."""
+    owner = {(f[i], f[(i + 1) % 3]): f for f in faces for i in range(3)}
+    left, wait = dict.fromkeys(faces), []
+    while left:
+        way, face = 2, None
+        while wait and face not in left:
+            a, b = wait.pop()
+            face = owner.get((a, b))
+        if face not in left:
+            face = next(iter(left))
+            a, b = face[:2]
+        while face:
+            del left[face]
+            c = next(v for v in face if v not in (a, b))
+            yield way, a, b, c
+            sides = [(0, a, c), (1, c, b)]
+            sides = [side for side in (sides if way == 1 else sides[::-1]) if owner.get(side[1:]) in left]
+            wait += [side[1:] for side in sides[1:]]
+            face = None
+            if sides:
+                way, a, b = sides[0]
+                face = owner[a, b]
+
+
+def pack(faces, values):
+    """Stores a part so that it compresses well: how to walk over its triangles, and how far each new point is from
+    where the ones around it suggest. src/keychain/parts.ts does the same walk to read it."""
+    number, last, known = {}, (0, 0, 0), 0
+
+    def point(v, guess):
+        nonlocal known
+        if v in number:  # used before: how far its number is from the last such one, skipping 0
+            step = number[v] - known
+            points_used.append(step + 1 if step >= 0 else step)
+            known = number[v]
+        else:
+            number[v] = len(number)
+            points_used.append(0)
+            offs.append(values[v] - guess)
+
+    count = 0
+    for way, a, b, c in strips(faces):
+        ways.append(way)
+        if way == 2:
+            point(a, values[last[2]] if number else 0)
+            point(b, values[a])
+            point(c, values[b])
+        else:
+            far = last[0] if way else last[1]
+            point(c, values[a] + values[b] - values[far])
+        last = (a, b, c)
+        count += 1
+    return len(number), count
+
+
 PARTS = {"clasp": clasp, "gate": gate, "eye": eye, "ring": ring, "hoop": hoop, "link": link, "fine": fine, "finehoop": finehoop, "bead": bead, "cord": cord, "crimp": crimp, "github": github, "x": x, "cup": cup, "strap": strap, "face": face}
 names = list(MATERIALS)
-header, streams, column = [], {k: [] for k in ("position", "shade", "material", "index")}, 0
+header, column = [], 0
 for part, build in PARTS.items():
     obj = merge(build())
     obj.name = part
-    modify(obj, "TRIANGULATE")
+    modify(obj, "TRIANGULATE", quad_method="FIXED")  # every square cut the same way, which packs far better
     modify(obj, "EDGE_SPLIT", split_angle=math.radians(58))
     mesh = obj.data
     tree = BVHTree.FromPolygons([v.co for v in mesh.vertices], [p.vertices for p in mesh.polygons])
@@ -614,38 +675,20 @@ for part, build in PARTS.items():
     layer = mesh.color_attributes.new("shade", "FLOAT_COLOR", "POINT")
     for i, a in enumerate(light):
         layer.data[i].color = (a, a, a, 1)
-    # Vertices in the order the triangles use them, which compresses much better.
-    order, faces = {}, []
-    centre = lambda p: (round(p.center.z * 4), round(math.atan2(p.center.x, -p.center.y) * 6))
-    for p in sorted(mesh.polygons, key=lambda p: (slot[p.vertices[0]], centre(p))):
-        faces.append([order.setdefault(v, len(order)) for v in p.vertices])
-    ids = list(order)
-    points = np.array([mesh.vertices[v].co for v in ids])
-    # To the browser's axes: Y up, Z towards the viewer.
-    points = points[:, [0, 2, 1]] * (1, 1, -1)
-    reach = float(np.abs(points).max())
-    q = np.round(points / reach * 16383).astype(np.int32)
-    delta = lambda a: np.diff(a, axis=0, prepend=np.zeros((1,) + a.shape[1:], a.dtype))
-    streams["position"].append(delta(q).T.ravel().astype("<i2"))
-    streams["shade"].append(delta(np.round(np.array([light[v] for v in ids]) * 63).astype(np.int32)).astype("i1"))
-    streams["material"].append(delta(np.array([slot[v] for v in ids], np.int32)).astype("i1"))
-    index = np.array(faces, np.int32)
-    streams["index"].append(delta(index.ravel()).astype("<i2"))
-    header.append({"name": part, "vertices": len(ids), "triangles": len(faces), "scale": round(reach, 5)})
-    print("PART", part, len(ids), len(faces), [round(float(v), 2) for v in points.min(0)], [round(float(v), 2) for v in points.max(0)])
+    points = np.array([v.co for v in mesh.vertices])[:, [0, 2, 1]] * (1, 1, -1)  # to the browser's axes: Y up, Z towards the viewer
+    values = np.round(np.column_stack([points / STEP, np.array(light) * 63, [slot[v] for v in range(len(light))]])).astype(int)
+    vertices, triangles = pack([tuple(p.vertices) for p in mesh.polygons], values)
+    header.append({"name": part, "vertices": vertices, "triangles": triangles})
+    print("PART", part, vertices, triangles, [round(float(v), 2) for v in points.min(0)], [round(float(v), 2) for v in points.max(0)])
     obj.location.x = column
     column += 11 if part in ("github", "x", "cup", "strap", "clasp") else 5
 
 head = json.dumps(header, separators=(",", ":")).encode()
-head += b" " * (-(len(head) + 4) % 4)
 
-
-def split(a):  # low bytes, then high bytes: they compress better apart
-    b = np.frombuffer(a.tobytes(), np.uint8).reshape(-1, a.itemsize)
-    return b.T.tobytes()
-
-
-body = b"".join(split(np.concatenate(streams[k])) for k in ("position", "index", "shade", "material"))
+# Every number is two bytes, small ones first whatever their sign. Low bytes, then high bytes: they compress better apart.
+numbers = np.array(ways + points_used + list(np.array(offs).T.ravel()))
+numbers = np.where(numbers < 0, -2 * numbers - 1, 2 * numbers).astype("<u2")
+body = np.frombuffer(numbers.tobytes(), np.uint8).reshape(-1, 2).T.tobytes()
 with open(os.path.join(OUT, "keychain.bin"), "wb") as f:
     f.write(gzip.compress(len(head).to_bytes(4, "little") + head + body, 9, mtime=0))
 print("SIZE", os.path.getsize(os.path.join(OUT, "keychain.bin")), "TRIANGLES", sum(h["triangles"] for h in header))
